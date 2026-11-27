@@ -23,7 +23,8 @@ node ../tools/autokdk_route.js  proposal-b.autokdk.json /tmp/route   # 自動配
 
 ## 決定事項
 - ソケット: Choc V2 用ソケット（Kailh Choc ホットスワップソケット）は **JLCPCB に送って実装してもらう**。
-  JLCPCB が在庫で持っているのは MX 用ソケットだけなので、53個＋予備を事前に送る（手順と送料は発注時に確認）。ダイオードは自動実装。
+  JLCPCB の部品一覧の Choc 用ソケットは全て購入不可（生産終了表示、2026-11-27 確認）なので、日本で 70 個（53＋予備）買って
+  JLCPCB の香港倉庫へ送る。手順と費用は `../budget/parts-budget.xlsx` の「JLCPCB発注メモ」。ダイオードは自動実装。
 
 ## 決めずに残していること
 - ケース: チルト5°、テント0°、インテグレーテッドマウント。手に合わせて Case Editor で調整する。
