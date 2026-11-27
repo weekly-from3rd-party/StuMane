@@ -16,6 +16,8 @@
   iPadOS で LANG1/LANG2 が効くかは未確認。実機で試す（だめなら Ctrl+Space 等）。
 - **スイッチは Choc V2（19mm ピッチ）に決定。** 理由: 基本は机だが持ち歩きもする。19mm なので MX 軸の薄型キーキャップが使える。
   **Choc V2 用ソケットは JLCPCB に送って実装してもらう**（ユーザー決定）。ダイオードも JLCPCB の自動実装。
+- 部品と予算: `budget/parts-budget.xlsx`（生成は `python3 budget/build_budget.py` → LibreOffice で再計算）。価格は 2026-11-27 時点、状態列（確認済/検索/目安/要確認）つき。
+- Choc 用ソケットは JLCPCB の拡張部品 C5333465（Kailh CPG135001S30）を BOM に入れるのが第一候補。在庫が無ければ Global Sourcing、最後の手段が日本からの部品送付。
 - 3D モデル（分解図・概略寸法）: `model/index.html`、生成は `python3 model/build_model.py`。
 - Claude の担当: ZMK ファームの拡張（スクロール、トラボ感度、レイヤー、日本語入力）、キーマップ設計、生成データの解説と検証。
 
@@ -53,5 +55,6 @@
 - 右手にトラボを置くと右手が Central（親機）。ZMK Studio は右手を USB につなぐ。
 - Choc V2 にしたら左手の ROW4 が自動配線できなかった。コントローラの位置を変えても、基板を広げても駄目で、左コントローラの向きを side-2→side-1（コネクタが左＝外側）にしたら通った。右手はコントローラを数字行の右端（"0"）の列に合わせると通った。
 - スイッチ種類を変えるとケースの寸法（topHeight など）も変わる。値は Auto-KDK で切り替えて Export したものを使う（`tools/autokdk_export.js`）。
+- jlcpcb.com と shop.yushakobo.jp はネットワーク許可を見送った（ユーザーが承認しなかった）。価格や手順は検索結果から拾い、表では「検索」「要確認」と区別している。
 - Playwright のスクリプトをシェルの heredoc で書くと、安全チェックに止められることがある → ファイルに書いてから実行する。
 - pip で keymap-drawer を入れると Debian の pyparsing と衝突する → `--ignore-installed pyparsing` を付ける。
