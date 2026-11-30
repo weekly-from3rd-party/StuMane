@@ -1,0 +1,62 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;font-family:-apple-system,"Hiragino Sans","Noto Sans CJK JP",sans-serif;background:#e9e8e4;padding:24px;width:1180px}
+h2{font:700 15px sans-serif;margin:6px 0 10px;color:#222}
+.cap{font:600 12.5px ui-monospace,Menlo,monospace;color:#444;margin:0 0 6px}
+.row{display:flex;gap:22px;margin-bottom:18px}
+.wall{border-radius:26px;padding:22px;width:386px;box-sizing:border-box}
+.light{background-color:#f2f1ee;background-image:radial-gradient(#d6d4ce 1.2px,transparent 1.3px);background-size:14px 14px}
+.photo{background:linear-gradient(135deg,#7d8fa6,#c9b59a 55%,#6e7f6a)}
+.w{width:342px;height:155px;border-radius:22px;box-sizing:border-box;position:relative;overflow:hidden;
+ backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px);background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 2px 10px rgba(0,0,0,.06)}
+.w.dk{background:rgba(30,30,30,.38);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.in{position:absolute;inset:0;display:flex;flex-direction:column;color:#fff}
+.mono{font-family:ui-monospace,Menlo,"DejaVu Sans Mono",monospace}
+.band{flex:1;display:flex;align-items:center;gap:8px;min-height:0}
+canvas{display:block;flex:none}
+.note{font-size:12px;color:#333;line-height:1.65;max-width:1130px;margin:0 0 6px}
+ul.note{padding-left:18px}
+</style></head><body><div id="root"></div><script>
+const G={"0":["01110","10001","10001","10001","10001","10001","01110"],"1":["00100","01100","00100","00100","00100","00100","01110"],"2":["01110","10001","00001","00010","00100","01000","11111"],"3":["01110","10001","00001","00110","00001","10001","01110"],"4":["00010","00110","01010","10010","11111","00010","00010"],"5":["11111","10000","11110","00001","00001","10001","01110"],"6":["00110","01000","10000","11110","10001","10001","01110"],"7":["11111","00001","00010","00100","01000","01000","01000"],"8":["01110","10001","10001","01110","10001","10001","01110"],"9":["01110","10001","10001","01111","00001","00010","01100"]};
+// S = スタイル（今 / 改善）。クリア表示は色を捨てて「不透明度」だけで白く描く、とみなして再現
+const NOW={ink:1,dim:1,faint:.5,rule:.16,ghost:.08,dotR:.42,w1:500,w2:600,lab:10,ring:false,accent:'dot'};
+const NEW={ink:1,dim:.85,faint:.85,rule:.5,ghost:.3,dotR:.46,w1:600,w2:700,lab:11,ring:true,accent:'bar'};
+function dots(t,h,S,on=1){const p=h/7,gs=[...t].map(c=>G[c]),cols=gs.reduce((n,g)=>n+g[0].length,0)+gs.length-1;const c=document.createElement('canvas'),k=2;c.width=cols*p*k;c.height=h*k;c.style.width=cols*p+'px';c.style.height=h+'px';const x=c.getContext('2d');let ox=0;
+ gs.forEach(g=>{for(let r=0;r<7;r++)for(let q=0;q<g[0].length;q++){const lit=g[r][q]==='1';x.fillStyle='rgba(255,255,255,'+(lit?on:S.ghost)+')';x.beginPath();x.arc((ox+q+.5)*p*k,(r+.5)*p*k,p*S.dotR*k,0,7);x.fill();}ox+=g[0].length+1;});return c;}
+function bar(r,n,pitch,S){const d=document.createElement('div');d.style.cssText='display:flex;gap:'+(pitch*.3)+'px;flex:none';const k=Math.round(r*n);for(let i=0;i<n;i++){const e=document.createElement('div');const s=pitch*.7;e.style.cssText='width:'+s+'px;height:'+s+'px;border-radius:50%;box-sizing:border-box;'+(i<k?'background:#fff':(S.ring?'border:1.3px solid rgba(255,255,255,.75)':'background:rgba(255,255,255,'+S.ghost+')'));d.appendChild(e)}return d;}
+const el=(t,st,txt)=>{const e=document.createElement(t);if(st)e.style.cssText=st;if(txt!=null)e.textContent=txt;return e};
+const op=a=>'color:rgba(255,255,255,'+a+')';
+function rule(S){return el('div','height:'+(S.ring?1.5:1)+'px;background:rgba(255,255,255,'+S.rule+')')}
+// COUNTDOWN 中（帯）
+function countdown(w,S){const inn=el('div','position:absolute;inset:0;display:flex;flex-direction:column;padding:4px 13px');w.appendChild(inn);
+ const rows=[[12,'英検 2級','12.12 SAT',1],[25,'クリスマス','12.25 FRI'],[47,'TOEIC 公開テスト','01.16 SAT']];
+ rows.forEach((r,i)=>{if(i)inn.appendChild(rule(S));const b=el('div','flex:1;display:flex;align-items:center;gap:8px');
+  if(S.accent==='bar') b.appendChild(el('div','width:3px;height:22px;border-radius:2px;background:'+(r[3]?'#fff':'transparent')));
+  else b.appendChild(el('div','width:6px;height:6px;border-radius:3px;background:'+(r[3]?'#fff':'transparent')));
+  const n=el('div','display:flex;align-items:flex-end;gap:4px;width:76px;flex:none');n.appendChild(dots(String(r[0]),17,S));n.appendChild(el('span','font:'+S.w2+' '+S.lab+'px ui-monospace,monospace;'+op(S.dim),'DAYS'));b.appendChild(n);
+  b.appendChild(el('span','flex:1;font-size:13.5px;font-weight:'+S.w1+';white-space:nowrap;overflow:hidden;'+op(S.ink),r[1]));
+  b.appendChild(el('span','font:'+(S.ring?600:400)+' '+S.lab+'px ui-monospace,monospace;'+op(S.dim),r[2]));inn.appendChild(b);});
+ inn.appendChild(rule(S));const b=el('div','flex:1;display:flex;align-items:center;gap:8px');
+ b.appendChild(el('span','width:36px;font:'+S.w2+' '+S.lab+'px ui-monospace,monospace;'+op(S.dim),'YEAR'));b.appendChild(bar(.917,10,9,S));b.appendChild(el('div','flex:1'));
+ const v=el('div','display:flex;align-items:flex-end;gap:4px');v.appendChild(dots('31',14,S));v.appendChild(el('span','font:'+S.w2+' '+S.lab+'px ui-monospace,monospace;'+op(S.dim),'LEFT'));b.appendChild(v);inn.appendChild(b);}
+// カレンダー 中
+function calendar(w,S){const inn=el('div','position:absolute;inset:0;display:flex;gap:10px;padding:8px 13px 7px');w.appendChild(inn);
+ const L=el('div','width:58px;display:flex;flex-direction:column');L.appendChild(dots('30',24,S));L.appendChild(el('span','margin-top:5px;font:'+S.w2+' '+S.lab+'px ui-monospace,monospace;'+op(1),'TODAY'));L.appendChild(el('span','font:'+(S.ring?600:400)+' '+S.lab+'px ui-monospace,monospace;'+op(S.dim),'MON'));L.appendChild(el('div','flex:1'));L.appendChild(el('span','font:'+(S.ring?600:500)+' '+S.lab+'px ui-monospace,monospace;'+op(S.faint),'+2件'));inn.appendChild(L);
+ inn.appendChild(el('div','width:'+(S.ring?1.5:1)+'px;background:rgba(255,255,255,'+S.rule+')'));
+ const R=el('div','flex:1;display:flex;flex-direction:column;gap:2px;min-width:0');
+ [['13:00','英語演習','14:30','B棟 204',1],['15:00','ゼミ','16:30','研究室'],['18:00','バイト','22:00','駅前店']].forEach(e=>{const b=el('div','display:flex;flex-direction:column;padding:2px 0');
+  const l1=el('div','display:flex;align-items:center;gap:6px');
+  if(S.accent==='bar')l1.appendChild(el('div','width:3px;height:15px;border-radius:2px;background:'+(e[4]?'#fff':'transparent')));else l1.appendChild(el('div','width:6px;height:6px;border-radius:3px;background:'+(e[4]?'#fff':'transparent')));
+  l1.appendChild(el('span','font:'+(e[4]&&S.ring?700:600)+' 11.5px ui-monospace,monospace;'+op(1),e[0]));l1.appendChild(el('span','font-size:13px;font-weight:'+S.w1+';white-space:nowrap;'+op(1),e[1]));b.appendChild(l1);
+  b.appendChild(el('span','margin-left:'+(S.accent==='bar'?9:12)+'px;font:'+(S.ring?500:400)+' 11px ui-monospace,monospace;'+op(S.dim),e[2]+'  '+e[3]));R.appendChild(b);});
+ R.appendChild(el('div','display:flex;gap:8px;align-items:center;margin-top:2px',''));const sep=R.lastChild;sep.appendChild(el('span','font:'+S.w2+' '+S.lab+'px ui-monospace,monospace;'+op(S.dim),'TOMORROW'));sep.appendChild(el('div','flex:1;height:'+(S.ring?1.5:1)+'px;background:rgba(255,255,255,'+S.rule+')'));sep.appendChild(el('span','font:'+(S.ring?600:400)+' '+S.lab+'px ui-monospace,monospace;'+op(S.faint),'3件'));
+ inn.appendChild(R);}
+const root=document.getElementById('root');
+function wall(row,cls,cap,dark,fill,S){const box=el('div');box.appendChild(el('p','cap'.length?'':'',null));box.firstChild.className='cap';box.firstChild.textContent=cap;const wl=el('div');wl.className='wall '+cls;const w=el('div');w.className='w'+(dark?' dk':'');fill(w,S);wl.appendChild(w);box.appendChild(wl);row.appendChild(box);}
+function section(title,fill){root.appendChild(el('h2','',title));let r=el('div');r.className='row';root.appendChild(r);
+ wall(r,'light','今（明るい壁紙・クリア）',0,fill,NOW);wall(r,'light','改善案（明るい壁紙・クリア）',0,fill,NEW);
+ r=el('div');r.className='row';root.appendChild(r);
+ wall(r,'light','改善案＋「クリア（ダーク）」（明るい壁紙）',1,fill,NEW);wall(r,'photo','改善案（写真の壁紙・クリア）',0,fill,NEW);}
+section('COUNTDOWN 中',countdown);
+section('TODAY / TOMORROW 中',calendar);
+const n=el('ul');n.className='note';n.innerHTML='<li>再現の前提：クリア表示では色が捨てられ、<b>不透明度だけ</b>で白く描かれる。今の薄字（50%）・罫線（16%）・消灯ドット（8%）がほぼ消え、赤（強調）も白になって区別できない。</li><li>改善案（Parameter <code>クリア</code>）：①薄字・補助の文字を 85% に／太さを 1 段上げ、ラベル 10→11pt ②罫線 16%→50%・1.5pt ③点バーの消灯部を「塗り 8%」→「白い輪」に、ドット数字の消灯部 8%→30% ④赤の点の代わりに<b>縦の棒（3pt）</b>で強調（色が消えても形で分かる）</li><li>明るい壁紙では白い文字そのものが見えにくいので、ホーム画面の「カスタマイズ」で<b>クリアの「ダーク」</b>を選ぶと、いちばん読みやすくなる。</li>';root.appendChild(n);
+</script></body></html>
