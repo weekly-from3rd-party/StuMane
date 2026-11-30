@@ -1,0 +1,46 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#f2f1ee;font-family:-apple-system,"Hiragino Sans","Noto Sans CJK JP",sans-serif;padding:24px;width:1150px}
+.row{display:flex;gap:28px;align-items:flex-start;margin-bottom:26px}
+.cap{font:600 13px ui-monospace,Menlo,monospace;color:#5c5c59;margin:0 0 8px}
+.w{background:#fff;border-radius:22px;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden}
+.m{width:342px;height:155px;padding:6px 13px}.l{width:342px;height:342px;padding:14px 16px 6px}.s{width:155px;height:155px;padding:12px 13px}
+.band{flex:1;display:flex;align-items:center;gap:8px;min-height:0}
+.rule{height:1px;background:rgba(13,13,13,.16)}
+.mono{font-family:ui-monospace,Menlo,"DejaVu Sans Mono",monospace}
+.lab{font-weight:600;color:#5c5c59}.ink{color:#0d0d0d}.dim{color:#5c5c59}.red{color:#ff3b30}
+.ttl{font-weight:500;color:#0d0d0d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.dot{width:6px;height:6px;border-radius:3px;flex:none}
+canvas{display:block;flex:none}
+.note{font-size:12px;color:#5c5c59;line-height:1.6;max-width:342px}
+</style></head><body><div id="root"></div><script>
+const G={"0":["01110","10001","10001","10001","10001","10001","01110"],"1":["00100","01100","00100","00100","00100","00100","01110"],"2":["01110","10001","00001","00010","00100","01000","11111"],"3":["01110","10001","00001","00110","00001","10001","01110"],"4":["00010","00110","01010","10010","11111","00010","00010"],"5":["11111","10000","11110","00001","00001","10001","01110"],"6":["00110","01000","10000","11110","10001","10001","01110"],"7":["11111","00001","00010","00100","01000","01000","01000"],"8":["01110","10001","10001","01110","10001","10001","01110"],"9":["01110","10001","10001","01111","00001","00010","01100"],".":["0","0","0","0","0","0","1"],"-":["000","000","000","111","000","000","000"]};
+function dots(t,h,col){const p=h/7,gs=[...t].map(c=>G[c]),cols=gs.reduce((n,g)=>n+g[0].length,0)+gs.length-1;const c=document.createElement('canvas'),k=2;c.width=cols*p*k;c.height=h*k;c.style.width=cols*p+'px';c.style.height=h+'px';const x=c.getContext('2d');let ox=0;gs.forEach(g=>{for(let r=0;r<7;r++)for(let q=0;q<g[0].length;q++){x.fillStyle=g[r][q]==='1'?col:'rgba(13,13,13,.08)';x.beginPath();x.arc((ox+q+.5)*p*k,(r+.5)*p*k,p*.42*k,0,7);x.fill();}ox+=g[0].length+1;});return c;}
+function bar(r,n,pitch){const d=document.createElement('div');d.style.cssText='display:flex;gap:'+(pitch*.3)+'px;flex:none';for(let i=0;i<n;i++){const e=document.createElement('div');e.className='dot';e.style.width=e.style.height=pitch*.7+'px';e.style.background=i<Math.round(r*n)?'#0d0d0d':'rgba(13,13,13,.08)';d.appendChild(e)}return d;}
+function el(tag,cls,txt,st){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;if(st)e.style.cssText=st;return e;}
+// 帯：n に応じて大きさを変える
+function bands(w,items,inner){const n=items.length,h=inner/n;const dh=Math.max(14,Math.min(30,h*.46)),ts=Math.max(13,Math.min(17,h*.3)),ls=Math.max(10,Math.min(12,h*.2));
+ items.forEach((it,i)=>{if(i)w.appendChild(el('div','rule'));const b=el('div','band');
+  if(it.k==='cd'){const m=el('div','dot');m.style.background=it.hl?'#ff3b30':'transparent';b.appendChild(m);
+   const dd=el('div','',null,'display:flex;align-items:flex-end;gap:4px;width:'+(dh*2.6+26)+'px;flex:none');dd.appendChild(dots(String(it.d),dh,it.hl?'#ff3b30':'#0d0d0d'));dd.appendChild(el('span','mono lab',it.d===1?'DAY':'DAYS','font-size:'+ls+'px'));b.appendChild(dd);
+   b.appendChild(el('span','ttl',it.t,'font-size:'+ts+'px'));b.appendChild(el('span','mono dim',it.date,'font-size:'+ls+'px;flex:none'));}
+  else{b.appendChild(el('span','mono lab',it.l,'font-size:'+ls+'px;width:'+(ls*3.6)+'px;flex:none'));b.appendChild(bar(it.r,it.n||12,Math.max(8,Math.min(13,h*.22))));b.appendChild(el('div','',null,'flex:1'));
+   const v=el('div','',null,'display:flex;align-items:flex-end;gap:4px;flex:none');v.appendChild(dots(String(it.left),dh*.8,'#0d0d0d'));v.appendChild(el('span','mono lab','LEFT','font-size:'+ls+'px'));b.appendChild(v);}
+  w.appendChild(b);});}
+const root=document.getElementById('root');
+function panel(row,cap,cls,fill,note){const box=el('div');box.appendChild(el('p','cap',cap));const w=el('div','w '+cls);fill(w);box.appendChild(w);if(note)box.appendChild(el('p','note',note));row.appendChild(box);}
+const CD=[{k:'cd',d:12,t:'英検 2級',date:'12.12 SAT',hl:1},{k:'cd',d:25,t:'クリスマス',date:'12.25 FRI'},{k:'cd',d:47,t:'TOEIC 公開テスト',date:'01.16 SAT'}];
+const YEAR={k:'p',l:'YEAR',r:.917,left:31},MONTH={k:'p',l:'MONTH',r:.97,left:1},WEEK={k:'p',l:'WEEK',r:.14,left:6};
+let r=el('div','row');root.appendChild(r);
+// 今
+panel(r,'今（中）','m',w=>{w.style.padding='12px 13px 11px';w.innerHTML='<div style="display:flex;gap:10px;height:100%"><div style="width:64px;display:flex;flex-direction:column"><span class="mono" style="font-size:10px;font-weight:600">2026</span><div id="y" style="margin:4px 0"></div><span class="mono dim" style="font-size:10px">DAYS LEFT</span><div style="flex:1"></div><div id="yb"></div><span class="mono" style="font-size:10px;color:rgba(13,13,13,.5);margin-top:4px">91%</span></div><div style="width:1px;background:rgba(13,13,13,.16)"></div><div style="flex:1;display:flex;flex-direction:column;gap:5px"><div style="display:flex"><span class="mono lab" style="font-size:10px">COUNTDOWN</span><span style="flex:1"></span><span class="mono" style="font-size:10px;color:rgba(13,13,13,.5)">2件</span></div><div class="cdr"></div></div></div>';
+ w.querySelector('#y').appendChild(dots('31',24,'#0d0d0d'));w.querySelector('#yb').appendChild(bar(.917,8,8));
+ const c=w.querySelector('.cdr');[['D-12','英検 2級','12.12',1],['D-25','クリスマス','12.25']].forEach(([a,b,d,h])=>{c.insertAdjacentHTML('beforeend','<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px"><div class="dot" style="background:'+(h?'#ff3b30':'transparent')+'"></div><span class="mono" style="font-size:11.5px;font-weight:600;width:38px;color:'+(h?'#ff3b30':'#0d0d0d')+'">'+a+'</span><span style="font-size:13px;font-weight:500;flex:1">'+b+'</span><span class="mono dim" style="font-size:10.5px">'+d+'</span></div>')});},
+ 'カウントダウンが 2 件だと右下が空き、左の欄も縦がスカスカ。');
+panel(r,'案（中・4 件：カウントダウン 3＋年）','m',w=>bands(w,[...CD,YEAR],143),'選んだ項目を等分。帯ごとにタップ先（カウントダウン→その日、残り時間→今日）。');
+panel(r,'案（中・2 件）','m',w=>bands(w,[CD[0],CD[1]],143),'件数が少ないほど帯が太く、数字と文字も大きくなる。');
+r=el('div','row');root.appendChild(r);
+panel(r,'案（中・残り時間だけ：年・月・週）','m',w=>bands(w,[YEAR,MONTH,WEEK],143));
+panel(r,'案（大・6 件）','l',w=>{w.insertAdjacentHTML('beforeend','<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><span id="dd"></span><span class="mono" style="font-size:11px;font-weight:600">MON</span><span style="flex:1"></span><span class="mono" style="font-size:9px;color:rgba(13,13,13,.5)">UPD 13:40</span></div>');w.querySelector('#dd').appendChild(dots('11.30',26,'#0d0d0d'));
+ bands(w,[...CD,{k:'cd',d:70,t:'誕生日',date:'02.08 MON'},YEAR,MONTH],290);},'見出しの日付はそのまま、その下を等分。');
+panel(r,'案（小・1 件）','s',w=>{w.style.padding='12px 13px';w.insertAdjacentHTML('beforeend','<div style="display:flex"><span class="mono red" style="font-size:11px;font-weight:600">NEXT</span><span style="flex:1"></span><span class="mono dim" style="font-size:11px">12.12 SAT</span></div><div style="flex:1;display:flex;align-items:center;gap:6px" id="sb"></div><div style="font-size:16px;font-weight:600;line-height:1.25">英検 2級</div>');const s=w.querySelector('#sb');s.style.flexWrap='nowrap';s.appendChild(dots('12',38,'#ff3b30'));s.insertAdjacentHTML('beforeend','<span class="mono lab" style="font-size:12px;white-space:nowrap">DAYS</span>')},'数字を 24→38pt に。下の「今年の残り」はやめて 1 件を大きく。');
+</script></body></html>
