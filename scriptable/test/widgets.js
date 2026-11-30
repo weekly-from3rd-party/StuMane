@@ -569,14 +569,14 @@ const CASES = {
     const SRC = { calendar: 'today-tomorrow-widget.js', countdown: 'countdown-widget.js', habit: 'habit-widget.js', todo: 'todo-widget.js', clock: 'clock-widget.js', launcher: 'launcher-widget.js', hourglass: 'hourglass-widget.js' };
     const install = () => Object.entries(SRC).forEach(([n, f]) => FILES.set('/icloud/' + n + '.js', fs.readFileSync(path.join(__dirname, '..', f), 'utf8')));
     const Dsh = 'dashboard-widget.js';
-    const slotsOf = w => w.children[0].children.flatMap(c => c.children);
+    const slotsOf = w => w.children[0].children.filter(c => c.children.length).flatMap(c => c.children.filter(x => x.children.length || x.padding));
     // 枠の中身の高さ（見積もり）が枠に収まるか
     const over = w => slotsOf(w).map(sl => { const inner = sl.children.map(H).reduce((a, b) => a + b, 0) + (sl.padding ? sl.padding[0] + sl.padding[2] : 0); return inner - sl.size.height; });
     const ev = [{ title: '英語', startDate: T(0, 13), endDate: T(0, 14), isAllDay: false, location: 'B棟', calendar: { title: '大学' } }];
     reset(); seedHabit(HAB.A); install();
     r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, reminders: REM.A });
     let sl = slotsOf(r.w), t = dump(r.w);
-    check('DASHBOARD A：中 × 4（カレンダー・カウントダウン・習慣・TODO が中サイズで並ぶ）', sl.length === 4 && sl.every(x => x.size.height === 169 && x.size.width === 355) && t.includes('"英語"') && t.includes('冬休み') && t.includes('読書') && t.includes('レポート提出') && !r.errs.length, (r.errs[0] || '') + over(r.w).join(','));
+    check('DASHBOARD A：中 × 4（カレンダー・カウントダウン・習慣・TODO が中サイズで並ぶ）', sl.length === 4 && sl.every(x => x.size.height === 170 && x.size.width === 357 && !x.backgroundColor) && t.includes('"英語"') && t.includes('冬休み') && t.includes('読書') && t.includes('レポート提出') && !r.errs.length, (r.errs[0] || '') + over(r.w).join(','));
     check('DASHBOARD A：枠に収まる（見積もり）', over(r.w).every(x => x <= 0), over(r.w).join(','));
     check('DASHBOARD 習慣のタップ先は habit スクリプト', t.includes('scriptName=habit&habit='), '');
     for (const [k, n] of [['B', 3], ['C', 2], ['D', 3]]) {

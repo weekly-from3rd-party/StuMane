@@ -45,9 +45,10 @@ const DEFAULT_SLOTS = {
   D: ["clock", "todo", "launcher"],
 };
 
-// 特大（iPad 11 インチ）715×342pt を、枠の間 4pt で分ける
-const W = 715, H = 342, GAP = 4;
-const COL_W = Math.floor((W - GAP) / 2), MED_H = Math.floor((H - GAP) / 2);
+// 特大（iPad 11 インチ）715×342pt を、1pt の罫線で分ける。
+// 枠に背景を塗らない（クリア表示では、ウィジェット本体の背景は消えるが枠の背景は白一色で残り、白い文字が見えなくなる）
+const W = 715, H = 342, LINE = 1;
+const COL_W = Math.floor((W - LINE) / 2), MED_H = Math.floor((H - LINE) / 2);
 
 // ---------- パラメータ ----------
 const PARAMS = String(args.widgetParameter || "")
@@ -58,8 +59,8 @@ const FORCE = (PARAMS.find(p => /^[A-D]$/i.test(p)) || "").toUpperCase();
 const PASS = PARAMS.filter(p => /^(dark|クリア|glass)$/i.test(p));   // すべての枠に渡す
 
 const P = THEME === "dark"
-  ? { bg: new Color("#0f0f0f"), gap: new Color("#ffffff", 0.12), ink: new Color("#f2f2f2"), dim: new Color("#a8a8a5"), rule: new Color("#ffffff", GLASS ? 0.5 : 0.18) }
-  : { bg: new Color("#ffffff"), gap: new Color("#0d0d0d", GLASS ? 0.3 : 0.08), ink: new Color("#0d0d0d"), dim: new Color("#5c5c59"), rule: new Color("#0d0d0d", GLASS ? 0.5 : 0.16) };
+  ? { bg: new Color("#0f0f0f"), ink: new Color("#f2f2f2"), dim: new Color("#a8a8a5"), rule: new Color("#ffffff", GLASS ? 0.5 : 0.18) }
+  : { bg: new Color("#ffffff"), ink: new Color("#0d0d0d"), dim: new Color("#5c5c59"), rule: new Color("#0d0d0d", GLASS ? 0.5 : 0.16) };
 
 // ============================================================
 // 設定（iCloud の dashboard/layout.json = { layout: "A", slots: { A: [{ w, p }], … } }）
@@ -138,9 +139,10 @@ function slotWidget(stack) {
   const w = { refreshAfterDate: null, backgroundImage: null, addAccessoryWidgetBackground: false };
   ["addStack", "addText", "addImage", "addDate", "addSpacer", "setPadding", "layoutHorizontally", "layoutVertically",
     "topAlignContent", "centerAlignContent", "bottomAlignContent"].forEach(m => { w[m] = (...a) => stack[m](...a); });
-  ["backgroundColor", "url", "spacing"].forEach(k => Object.defineProperty(w, k, {
+  ["url", "spacing"].forEach(k => Object.defineProperty(w, k, {
     get: () => stack[k], set: v => { stack[k] = v; }, enumerable: true,
   }));
+  w.backgroundColor = null;   // 各スクリプトの背景（白）は枠に塗らない。本体の背景を使う
   return w;
 }
 
@@ -161,6 +163,12 @@ async function drawInto(stack, slot, family) {
   if (typeof dash.makeWidget !== "function") throw new Error("「" + slot.w + "」を読み込めませんでした");
   await dash.makeWidget(family);
   return w.refreshAfterDate;
+}
+
+function rule(parent, size) {
+  const r = parent.addStack();
+  r.size = size;
+  r.backgroundColor = P.rule;
 }
 
 function errorSlot(stack, slot, e) {
@@ -185,21 +193,19 @@ async function makeWidget(settings) {
   const slots = settings.slots[layout];
   const w = new ListWidget();
   w.setPadding(0, 0, 0, 0);
-  w.backgroundColor = P.gap;
+  w.backgroundColor = P.bg;
   const row = w.addStack();
   row.layoutHorizontally();
-  row.spacing = GAP;
   let k = 0, refresh = null;
-  for (const col of LAYOUTS[layout].cols) {
+  for (const [ci, col] of LAYOUTS[layout].cols.entries()) {
+    if (ci) rule(row, new Size(LINE, H));
     const c = row.addStack();
     c.layoutVertically();
-    c.spacing = GAP;
-    for (const size of col) {
+    for (const [ri, size] of col.entries()) {
+      if (ri) rule(c, new Size(COL_W, LINE));
       const slot = slots[k++];
       const s = c.addStack();
       s.size = new Size(COL_W, size === "L" ? H : MED_H);
-      s.backgroundColor = P.bg;
-      s.cornerRadius = 18;
       s.setPadding(16, 16, 16, 16);   // ListWidget と同じ初期値（各スクリプトが上書きする）
       s.layoutVertically();
       try {
