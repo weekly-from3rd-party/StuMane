@@ -155,7 +155,12 @@ async function makeWidget(family, setName) {
   w.refreshAfterDate = new Date(dayStart(now, 1).getTime() + 60 * 1000);   // 日付の見出しのため
 
   const set = pickSet(await loadSets(), setName);
-  const g = GRID[family] || GRID.medium;
+  let g = GRID[family] || GRID.medium;
+  // DASHBOARD の狭い列（3 列の縦長など）では、タイルとアイコンを列の幅に合わせて縮める
+  if (typeof __DASH__ !== "undefined" && __DASH__.width && family !== "small") {
+    const k = Math.min(1, (__DASH__.width - 32) / (g.cols * g.tileW + 8 * (g.cols - 1)));
+    if (k < 1) g = Object.assign({}, g, { icon: Math.floor(g.icon * k), tileW: Math.floor(g.tileW * k), label: Math.max(8, g.label * k) });
+  }
   const per = g.cols * g.rows;
   if (family === "small") return small(w, set, now);
   const apps = set.apps.slice((PAGE - 1) * per, PAGE * per);

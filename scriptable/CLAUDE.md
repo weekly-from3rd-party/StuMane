@@ -138,8 +138,9 @@ iPhone と iPad（11 インチ）に置く自作のカレンダーウィジェ�
 - **読み込み方式**（ユーザー選択。全部入り 1 ファイル案は貼り付けが重く途切れやすいので不採用）。7 本は Scriptable に `calendar`・`countdown`・`habit`・`todo`・`clock`・`launcher`・`hourglass` の名前で保存してある前提（ユーザーのスクショで確認済み）。**「1 ファイル厳守」の例外**：DASHBOARD だけはほかのスクリプトに頼る
 - 仕組み：`scriptPath` が iCloud（無ければ端末）の Scriptable フォルダの `名前.js` を読み、中身を `AsyncFunction("__DASH__", "args", "config", "ListWidget", "URLScheme", src)` で実行。`args`（Parameter）・`config`（widgetFamily＝medium/large）・`ListWidget`（枠のスタックを包んだ `slotWidget`。refreshAfterDate・backgroundImage は受け取って捨てる）・`URLScheme`（タップ先をそのスクリプト名に。HABIT の記録が habit で動く）を差し替える。**7 本とも実行部を `if (typeof __DASH__ !== "undefined") { __DASH__.makeWidget = makeWidget; } else { …今まで… }` で包んだ**（新しい実行の処理は else の中に書く）。`importModule` はトップレベルの await が使えない恐れがあるので使わない。**実機未確認**（Scriptable で AsyncFunction の生成が許されるか）
 - 並べ方 A：中×4（2×2）／B：大1（左）＋中2／C：大2／D：中2＋大1（右）。▶ の「並べ方を選ぶ」でいつでも切り替え（ユーザー選択）。見本 `design/dashboard-layouts.png`。特大 715×342 を 1pt の罫線で分け、列の幅 357・中の高さ 170・大 342。**枠には背景を塗らない**（2026-11-30 実機のスクショ：クリア表示ではウィジェット本体の背景は消えるが、中のスタックの白い背景は白一色で残り、白く描かれる文字が見えなくなった）。各スクリプトが設定する背景色も `slotWidget` で捨て、本体（ListWidget）の背景だけを使う
+- 並べ方 E（2026-11-30 ユーザー依頼「横に 3 分割」→ 見本 `design/dashboard-3cols.png` の案 3「列ごとに選ぶ」を選択）：3 列（幅 237）。列ごとに「縦長」（大サイズの中身を細い列に・高さ 342）か「小 × 2」（小サイズ・高さ 170）。形は `settings.e`（`["T","S","T"]` が既定）、▶ →「枠の中身を選ぶ」のいちばん下の 3 行で切り替え。E の枠は列ごとに 3 つ（縦長・小の上・小の下＝`slots.E` の c×3＋0／1／2）を覚え、形を変えても中身が残る。`columns()` が並べ方を列と枠に直す。枠の幅は `__DASH__.width` で渡し、LAUNCHER は狭い列でタイル・アイコン・ラベル（最小 8pt）を縮める
 - ▶ →「枠の中身を選ぶ」→ 枠 → スクリプト → その枠に渡す Parameter。iCloud の `dashboard/layout.json`（`{ layout, slots: { A: [{ w, p }], … } }`、並べ方ごとに覚える）。既定 A：calendar・countdown・habit・todo
-- DASHBOARD の Parameter：`A`〜`D`（そのウィジェットだけ並べ方を変える）、`dark`・`クリア`（すべての枠に渡す）。スクリプトが無い・古い（`__DASH__` を含まない）枠は案内を出し、ほかの枠はそのまま描く
+- DASHBOARD の Parameter：`A`〜`E`（そのウィジェットだけ並べ方を変える）、`dark`・`クリア`（すべての枠に渡す）。スクリプトが無い・古い（`__DASH__` を含まない）枠は案内を出し、ほかの枠はそのまま描く
 - テストは `widgets.js` の DASHBOARD 欄：7 本のソースを `/icloud/名前.js` に置いて、並べ方 4 つ・枠に収まるか（見積もり）・▶ の操作・Parameter・無い／古いスクリプトを確かめる
 
 ### タップ領域の分割（2026-10-06・ユーザー承認済み）

@@ -583,6 +583,23 @@ const CASES = {
       r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, reminders: REM.A, param: k });
       check('DASHBOARD ' + k + '：枠 ' + n + ' つ・大は高さ 342・枠に収まる', slotsOf(r.w).length === n && slotsOf(r.w).some(x => x.size.height === 342) && over(r.w).every(x => x <= 0) && !r.errs.length, over(r.w).join(',') + ' ' + (r.errs[0] || ''));
     }
+    // E：3 列（既定は 縦長・小×2・縦長）
+    r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, reminders: REM.A, param: 'E' });
+    sl = slotsOf(r.w); t = dump(r.w);
+    check('DASHBOARD E：3 列（縦長・小×2・縦長）・枠に収まる', sl.length === 4 && sl.map(x => x.size.width + 'x' + x.size.height).join(' ') === '237x342 237x170 237x170 237x342' && over(r.w).every(x => x <= 0) && !r.errs.length && t.includes('"英語"') && t.includes('筋トレ') && sl.every(x => W(x) <= x.size.width + 0.5), sl.map(x => Math.round(W(x))).join(',') + ' ' + sl.map(x => x.size.width + 'x' + x.size.height).join(' ') + ' ' + over(r.w).join(',') + ' ' + (r.errs[0] || ''));
+    // ▶ →「並べ方を選ぶ」→ E、「枠の中身を選ぶ」→ 右の列の形を切り替え（枠 4 つの下の 3 番目）→ 右下（小）にランチャー
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [1, 4] });
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [2, 6] });
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [2, 4, 5], texts: [''] });
+    r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, reminders: REM.A });
+    sl = slotsOf(r.w);
+    check('DASHBOARD E：列の形を切り替え（右を小×2）・右下にランチャー（小）', sl.length === 5 && sl[4].size.height === 170 && dump(sl[4]).includes('[SF ') && JSON.parse(FILES.get('/icloud/dashboard/layout.json')).e.join('') === 'TSS', sl.length + ' ' + FILES.get('/icloud/dashboard/layout.json'));
+    // 縦長の列にランチャー（大）：タイルを列の幅に縮める
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [2, 0, 5], texts: [''] });
+    r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, reminders: REM.A });
+    const lw = slotsOf(r.w)[0];
+    check('DASHBOARD E：縦長の列のランチャーは列の幅に収まる', W(lw) - lw.size.width <= 0 && dump(lw).includes('[SF '), W(lw) + ' / ' + lw.size.width);
+    FILES.delete('/icloud/dashboard/layout.json');
     // ▶ →「並べ方を選ぶ」→ C、「枠の中身を選ぶ」→ 右（大）→ 時計（4）＋ Parameter
     await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [1, 2] });
     await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [2, 1, 4], texts: ['デリー,東京'] });
