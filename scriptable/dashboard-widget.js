@@ -17,6 +17,12 @@
      A：中 × 4（2×2）   B：大 1（左）＋ 中 2（右）
      C：大 2（左右）     D：中 2（左）＋ 大 1（右）
      E：3 列。列ごとに「縦長（大を細い列に）」か「小 × 2」（▶ →「枠の中身を選ぶ」のいちばん下で切り替え）
+        列の幅は 1/3・1/3・1/3 のほか、2 列をつなげた 2/3・1/3、1/3・2/3 も選べる
+        （2/3 の列は「大」か「中 × 2」。例：2/3 にランチャー、1/3 に習慣）
+
+   セット（LAUNCHER と同じ。▶ のいちばん上「セット：○○」で切り替え・作成・名前変更・削除）
+     並べ方と枠の中身の組み合わせを、名前を付けて複数持てます。
+     ウィジェットの Parameter にセット名を書くと、そのセットを表示します（無ければ最初のセット）。
 
    枠の中身（▶ →「枠の中身を選ぶ」）
      枠ごとにスクリプトと、そのスクリプトに渡す Parameter（例：学校／iPad／クリア）を選べます。
@@ -27,7 +33,8 @@
      習慣・カウントダウン・アプリ・カレンダーのグループなどの編集は、そこから。
 
    ウィジェット設定の「Parameter」（任意・カンマ区切り）
-     A〜E   … このウィジェットだけ並べ方を変える（複数の DASHBOARD を置くとき）
+     セット名 … そのセットを表示（例：勉強）
+     A〜E   … このウィジェットだけ並べ方を変える
      dark   … 暗色（すべての枠に渡す）
      クリア … ホーム画面の「クリア」表示向け（すべての枠に渡す）
    ============================================================ */
@@ -54,12 +61,14 @@ const DEFAULT_SLOTS = {
   E: ["calendar", "calendar", "todo", "habit", "habit", "clock", "countdown", "countdown", "hourglass"],
 };
 const DEFAULT_E = ["T", "S", "T"];
+// E の列の幅：111＝1/3 ずつ、21＝左 2/3＋右 1/3、12＝左 1/3＋右 2/3（2/3 の列は c＝0 か 1 の枠を使う）
+const SPLITS = { "111": "1/3・1/3・1/3", "21": "2/3・1/3", "12": "1/3・2/3" };
 
 // 特大（iPad 11 インチ）715×342pt を、1pt の罫線で分ける。
 // 枠に背景を塗らない（クリア表示では、ウィジェット本体の背景は消えるが枠の背景は白一色で残り、白い文字が見えなくなる）
 const W = 715, H = 342, LINE = 1;
 const COL_W = Math.floor((W - LINE) / 2), MED_H = Math.floor((H - LINE) / 2);
-const COL3_W = Math.floor((W - 2 * LINE) / 3);
+const COL3_W = Math.floor((W - 2 * LINE) / 3), WIDE_W = COL3_W * 2 + LINE;
 
 // ---------- パラメータ ----------
 const PARAMS = String(args.widgetParameter || "")
@@ -68,13 +77,15 @@ const THEME = PARAMS.some(p => /^dark$/i.test(p)) ? "dark" : "light";
 const GLASS = PARAMS.some(p => /^(クリア|glass)$/i.test(p));
 const FORCE = (PARAMS.find(p => /^[A-E]$/i.test(p)) || "").toUpperCase();
 const PASS = PARAMS.filter(p => /^(dark|クリア|glass)$/i.test(p));   // すべての枠に渡す
+const SET_NAME = PARAMS.find(p => !/^([A-E]|dark|light|クリア|glass)$/i.test(p)) || "";
 
 const P = THEME === "dark"
   ? { bg: new Color("#0f0f0f"), ink: new Color("#f2f2f2"), dim: new Color("#a8a8a5"), rule: new Color("#ffffff", GLASS ? 0.5 : 0.18) }
   : { bg: new Color("#ffffff"), ink: new Color("#0d0d0d"), dim: new Color("#5c5c59"), rule: new Color("#0d0d0d", GLASS ? 0.5 : 0.16) };
 
 // ============================================================
-// 設定（iCloud の dashboard/layout.json = { layout: "A", slots: { A: [{ w, p }], … } }）
+// 設定（iCloud の dashboard/layout.json = { current, sets: [{ name, layout, slots: { A: [{ w, p }], … }, e, split }] }）
+// 前の形（セットが 1 つだけの { layout, slots, e }）は「メイン」1 つに読み替える
 // ============================================================
 function store() {
   try {
@@ -88,6 +99,24 @@ function layoutPath(fm) {
   return fm.joinPath(fm.joinPath(fm.documentsDirectory(), DIR), "layout.json");
 }
 
+function normalizeSet(s, name) {
+  s = s || {};
+  const layout = LAYOUTS[s.layout] ? s.layout : "A";
+  const slots = {};
+  Object.keys(LAYOUTS).forEach(k => {
+    const saved = (s.slots && Array.isArray(s.slots[k])) ? s.slots[k] : [];
+    slots[k] = DEFAULT_SLOTS[k].map((w, i) => {
+      const x = saved[i];
+      return x && NAMES.includes(x.w) ? { w: x.w, p: String(x.p || "") } : { w, p: "" };
+    });
+  });
+  const e = Array.isArray(s.e) && s.e.length === 3 ? s.e.map(x => (x === "S" ? "S" : "T")) : DEFAULT_E.slice();
+  const split = SPLITS[s.split] ? s.split : "111";
+  return { name: String(s.name || name || "メイン"), layout, slots, e, split };
+}
+
+let DATA = { current: 0, sets: [normalizeSet(null)] };
+
 async function loadSettings() {
   const fm = store();
   const p = layoutPath(fm);
@@ -100,29 +129,33 @@ async function loadSettings() {
       s = {};
     }
   }
-  const layout = LAYOUTS[s.layout] ? s.layout : "A";
-  const slots = {};
-  Object.keys(LAYOUTS).forEach(k => {
-    const saved = (s.slots && Array.isArray(s.slots[k])) ? s.slots[k] : [];
-    slots[k] = DEFAULT_SLOTS[k].map((w, i) => {
-      const x = saved[i];
-      return x && NAMES.includes(x.w) ? { w: x.w, p: String(x.p || "") } : { w, p: "" };
-    });
-  });
-  const e = Array.isArray(s.e) && s.e.length === 3 ? s.e.map(x => (x === "S" ? "S" : "T")) : DEFAULT_E.slice();
-  return { layout, slots, e };
+  const sets = Array.isArray(s.sets) && s.sets.length ? s.sets.map((x, i) => normalizeSet(x, "セット" + (i + 1))) : [normalizeSet(s, "メイン")];
+  DATA = { current: Math.min(Math.max(0, s.current | 0), sets.length - 1), sets };
+  return DATA;
+}
+
+// 表示するセット：ウィジェットは Parameter のセット名（無ければ最初）、アプリでは編集中のセット
+function activeSet(forWidget) {
+  if (forWidget) return DATA.sets.find(x => x.name === SET_NAME) || DATA.sets[0];
+  return DATA.sets[DATA.current];
 }
 
 // 並べ方の列：[{ width, items: [{ kind: L|m|T|s, idx }] }]（idx は slots の何番目か）
 function columns(settings, layout) {
   if (!LAYOUTS[layout].three) {
     let k = 0;
-    return LAYOUTS[layout].cols.map(col => ({ width: COL_W, items: col.map(kind => ({ kind, idx: k++ })) }));
+    return LAYOUTS[layout].cols.map((col, c) => ({ width: COL_W, side: c ? "右" : "左", items: col.map(kind => ({ kind, idx: k++ })) }));
   }
-  return settings.e.map((t, c) => ({
-    width: COL3_W,
-    items: t === "T" ? [{ kind: "T", idx: c * 3 }] : [{ kind: "s", idx: c * 3 + 1 }, { kind: "s", idx: c * 3 + 2 }],
-  }));
+  // 列の場所 c（0〜2）と幅。2/3 の列は「大」か「中 × 2」、1/3 の列は「縦長」か「小 × 2」
+  const plan = { "111": [[0, 1], [1, 1], [2, 1]], "21": [[0, 2], [2, 1]], "12": [[0, 1], [1, 2]] }[settings.split || "111"];
+  const sides = plan.length === 3 ? ["左", "中央", "右"] : ["左", "右"];
+  return plan.map(([c, span], j) => {
+    const wide = span === 2, t = settings.e[c];
+    return {
+      c, wide, width: wide ? WIDE_W : COL3_W, side: sides[j] + (wide ? "（2/3）" : plan.length === 2 ? "（1/3）" : ""),
+      items: t === "T" ? [{ kind: wide ? "L" : "T", idx: c * 3 }] : [{ kind: wide ? "m" : "s", idx: c * 3 + 1 }, { kind: wide ? "m" : "s", idx: c * 3 + 2 }],
+    };
+  });
 }
 
 const KIND = {
@@ -132,20 +165,19 @@ const KIND = {
   s: { family: "small", tall: false, name: "小" },
 };
 
-function saveSettings(s) {
+// 全部のセットを保存する（引数は互換のため。編集中のセットは DATA の中のもの）
+function saveSettings() {
   const fm = store();
   const dir = fm.joinPath(fm.documentsDirectory(), DIR);
   if (!fm.fileExists(dir)) fm.createDirectory(dir, true);
-  fm.writeString(layoutPath(fm), JSON.stringify(s));
+  fm.writeString(layoutPath(fm), JSON.stringify(DATA));
 }
 
 // 枠の名前（例：左上（中）・中央下（小））
 function slotNames(settings, layout) {
-  const cols = columns(settings, layout);
-  const sides = cols.length === 3 ? ["左", "中央", "右"] : ["左", "右"];
   const out = [];
-  cols.forEach((col, c) => col.items.forEach((it, r) => {
-    out.push({ idx: it.idx, label: sides[c] + (col.items.length > 1 ? (r ? "下" : "上") : "") + "（" + KIND[it.kind].name + "）" });
+  columns(settings, layout).forEach(col => col.items.forEach((it, r) => {
+    out.push({ idx: it.idx, label: col.side + (col.items.length > 1 ? (r ? "下" : "上") : "") + "（" + KIND[it.kind].name + "）" });
   }));
   return out;
 }
@@ -266,7 +298,7 @@ async function sheet(title, labels) {
 
 async function pickLayout(settings) {
   const keys = Object.keys(LAYOUTS);
-  const i = await sheet("並べ方を選ぶ（いま " + settings.layout + "）", keys.map(k => k + "：" + LAYOUTS[k].title));
+  const i = await sheet("並べ方を選ぶ（" + settings.name + "・いま " + settings.layout + "）", keys.map(k => k + "：" + LAYOUTS[k].title));
   if (i < 0) return;
   settings.layout = keys[i];
   saveSettings(settings);
@@ -279,12 +311,21 @@ async function pickSlots(settings) {
     const sl = settings.slots[layout];
     const labels = names.map(n => n.label + "：" + LABEL[sl[n.idx].w] + (sl[n.idx].p ? "（" + sl[n.idx].p + "）" : ""));
     // 3 列のときは、下に列の形の切り替え（縦長 ⇄ 小×2）
-    const toggles = LAYOUTS[layout].three ? ["左", "中央", "右"].map((x, c) => x + "の列の形：" + (settings.e[c] === "T" ? "縦長 → 小×2 にする" : "小×2 → 縦長 にする")) : [];
-    const i = await sheet("枠の中身を選ぶ（並べ方 " + layout + "）", labels.concat(toggles));
+    // 3 列のときは、下に列の形の切り替えと列の幅の切り替え
+    const cols = LAYOUTS[layout].three ? columns(settings, layout) : [];
+    const toggles = cols.map(col => {
+      const [a, b] = col.wide ? ["大", "中×2"] : ["縦長", "小×2"];
+      return col.side + "の列の形：" + (settings.e[col.c] === "T" ? a + " → " + b + " にする" : b + " → " + a + " にする");
+    });
+    const order = ["111", "21", "12"];   // Object.keys は数字のキーを数の順に並べるので、順番は手で書く
+    const next = order[(order.indexOf(settings.split) + 1) % order.length];
+    if (cols.length) toggles.push("列の幅：" + SPLITS[settings.split] + " → " + SPLITS[next] + " にする");
+    const i = await sheet("枠の中身を選ぶ（" + settings.name + "・並べ方 " + layout + "）", labels.concat(toggles));
     if (i < 0) return;
     if (i >= names.length) {
-      const c = i - names.length;
-      settings.e[c] = settings.e[c] === "T" ? "S" : "T";
+      const j = i - names.length;
+      if (j < cols.length) settings.e[cols[j].c] = settings.e[cols[j].c] === "T" ? "S" : "T";
+      else settings.split = next;
       saveSettings(settings);
       continue;
     }
@@ -325,8 +366,67 @@ async function editInner(settings) {
   Safari.open("scriptable:///run?scriptName=" + encodeURIComponent(list[i]));
 }
 
+// ▶ のいちばん上「セット：○○」：切り替え・作成（今のセットを複製）・名前変更・削除（LAUNCHER と同じ）
+async function setMenu() {
+  const cur = DATA.sets[DATA.current];
+  const others = DATA.sets.map((x, i) => i).filter(i => i !== DATA.current);
+  const opts = others.map(i => "切り替え：" + DATA.sets[i].name).concat(["＋ 新しいセット（今のセットを複製）", "名前を変える", "削除する"]);
+  const k = await sheet("セット：" + cur.name + "（ウィジェットの Parameter にセット名を書くと、そのセットを表示）", opts);
+  if (k < 0) return;
+  if (k < others.length) {
+    DATA.current = others[k];
+  } else if (k === others.length) {
+    const name = await askSetName("新しいセットの名前", "");
+    if (!name) return;
+    DATA.sets.push(Object.assign(JSON.parse(JSON.stringify(cur)), { name }));
+    DATA.current = DATA.sets.length - 1;
+  } else if (k === others.length + 1) {
+    const name = await askSetName("名前を変える", cur.name, cur);
+    if (!name) return;
+    cur.name = name;
+  } else {
+    if (DATA.sets.length === 1) return notice("削除できません", "セットは最低 1 つ必要です。");
+    const a = new Alert();
+    a.title = "「" + cur.name + "」を削除しますか？";
+    a.addDestructiveAction("削除する");
+    a.addCancelAction("キャンセル");
+    if ((await a.presentAlert()) !== 0) return;
+    DATA.sets.splice(DATA.current, 1);
+    DATA.current = 0;
+  }
+  saveSettings();
+}
+
+async function askSetName(title, text, self) {
+  const a = new Alert();
+  a.title = title;
+  a.message = "例：勉強、休日";
+  a.addTextField("セット名", text || "");
+  a.addAction("決定");
+  a.addCancelAction("キャンセル");
+  if ((await a.presentAlert()) !== 0) return null;
+  const name = String(a.textFieldValue(0) || "").replace(/[,、]/g, " ").replace(/\s+/g, " ").trim();
+  if (!name || /^([A-E]|dark|light|クリア|glass)$/i.test(name)) {
+    await notice("その名前は使えません", "空・A〜E・dark・light・クリア 以外の名前にしてください。");
+    return null;
+  }
+  if (DATA.sets.some(x => x !== self && x.name === name)) {
+    await notice("同じ名前があります", "「" + name + "」はもうあります。");
+    return null;
+  }
+  return name;
+}
+
+async function notice(title, message) {
+  const a = new Alert();
+  a.title = title;
+  a.message = message;
+  a.addAction("OK");
+  await a.presentAlert();
+}
+
 async function chooseAction() {
-  const opts = [["プレビュー（特大）", "preview"], ["並べ方を選ぶ", "layout"], ["枠の中身を選ぶ", "slots"], ["中のウィジェットを編集", "edit"]];
+  const opts = [["セット：" + DATA.sets[DATA.current].name + " ▾", "sets"], ["プレビュー（特大）", "preview"], ["並べ方を選ぶ", "layout"], ["枠の中身を選ぶ", "slots"], ["中のウィジェットを編集", "edit"]];
   const i = await sheet("DASHBOARD", opts.map(o => o[0]));
   return i >= 0 ? opts[i][1] : null;
 }
@@ -334,9 +434,12 @@ async function chooseAction() {
 // ============================================================
 // 実行（ファイルの最後に置くこと）
 // ============================================================
-const SETTINGS = await loadSettings();
+await loadSettings();
 const action = config.runsInWidget ? "widget" : config.runsInApp ? await chooseAction() : "widget";
-if (action === "layout") {
+const SETTINGS = activeSet(action === "widget");
+if (action === "sets") {
+  await setMenu();
+} else if (action === "layout") {
   await pickLayout(SETTINGS);
 } else if (action === "slots") {
   await pickSlots(SETTINGS);

@@ -588,28 +588,45 @@ const CASES = {
     sl = slotsOf(r.w); t = dump(r.w);
     check('DASHBOARD E：3 列（縦長・小×2・縦長）・枠に収まる', sl.length === 4 && sl.map(x => x.size.width + 'x' + x.size.height).join(' ') === '237x342 237x170 237x170 237x342' && over(r.w).every(x => x <= 0) && !r.errs.length && t.includes('"英語"') && t.includes('筋トレ') && sl.every(x => W(x) <= x.size.width + 0.5), sl.map(x => Math.round(W(x))).join(',') + ' ' + sl.map(x => x.size.width + 'x' + x.size.height).join(' ') + ' ' + over(r.w).join(',') + ' ' + (r.errs[0] || ''));
     // ▶ →「並べ方を選ぶ」→ E、「枠の中身を選ぶ」→ 右の列の形を切り替え（枠 4 つの下の 3 番目）→ 右下（小）にランチャー
-    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [1, 4] });
-    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [2, 6] });
-    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [2, 4, 5], texts: [''] });
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [2, 4] });
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 6] });
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 4, 5], texts: [''] });
     r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, reminders: REM.A });
     sl = slotsOf(r.w);
-    check('DASHBOARD E：列の形を切り替え（右を小×2）・右下にランチャー（小）', sl.length === 5 && sl[4].size.height === 170 && dump(sl[4]).includes('[SF ') && JSON.parse(FILES.get('/icloud/dashboard/layout.json')).e.join('') === 'TSS', sl.length + ' ' + FILES.get('/icloud/dashboard/layout.json'));
+    check('DASHBOARD E：列の形を切り替え（右を小×2）・右下にランチャー（小）', sl.length === 5 && sl[4].size.height === 170 && dump(sl[4]).includes('[SF ') && JSON.parse(FILES.get('/icloud/dashboard/layout.json')).sets[0].e.join('') === 'TSS', sl.length + ' ' + FILES.get('/icloud/dashboard/layout.json'));
     // 縦長の列にランチャー（大）：タイルを列の幅に縮める
-    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [2, 0, 5], texts: [''] });
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 0, 5], texts: [''] });
     r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, reminders: REM.A });
     const lw = slotsOf(r.w)[0];
     check('DASHBOARD E：縦長の列のランチャーは列の幅に収まる', W(lw) - lw.size.width <= 0 && dump(lw).includes('[SF '), W(lw) + ' / ' + lw.size.width);
+    // 2/3＋1/3：左の 2/3 にランチャー（大）、右の 1/3 に習慣（縦長）
+    FILES.set('/icloud/dashboard/layout.json', JSON.stringify({ sets: [{ name: 'メイン', layout: 'E', e: ['T', 'S', 'T'], split: '111' }] }));
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 7] });          // 列の幅 111 → 21（枠 4・列の形 3 の下）
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 0, 5], texts: [''] });   // 左（2/3）（大）にランチャー
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 1, 2], texts: [''] });   // 右（1/3）（縦長）に習慣
+    r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, reminders: REM.A });
+    sl = slotsOf(r.w);
+    check('DASHBOARD E：2/3 にランチャー（大）・1/3 に習慣（縦長）', sl.length === 2 && sl[0].size.width === 475 && sl[1].size.width === 237 && dump(sl[0]).includes('[SF ') && dump(sl[1]).includes('筋トレ') && over(r.w).every(x => x <= 0) && !r.errs.length,
+      sl.map(x => x.size.width).join(',') + ' ' + JSON.stringify(JSON.parse(FILES.get('/icloud/dashboard/layout.json')).sets[0].split));
+    // セット：今のセットを複製して「勉強」→ 並べ方 A に。Parameter のセット名で表示を分ける
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [0, 0], texts: ['勉強'] });
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [2, 0] });
+    const nOf = async param => slotsOf((await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, reminders: REM.A, param })).w).length;
+    check('DASHBOARD セット：複製して名前を付け、Parameter のセット名で切り替え（無ければ最初）', (await nOf('勉強')) === 4 && (await nOf('')) === 2 && (await nOf('ないもの')) === 2
+      && JSON.parse(FILES.get('/icloud/dashboard/layout.json')).sets.map(x => x.name).join() === 'メイン,勉強', FILES.get('/icloud/dashboard/layout.json').slice(0, 80));
+    r = await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [0, 3], alerts: [0] });
+    check('DASHBOARD セット：削除', JSON.parse(FILES.get('/icloud/dashboard/layout.json')).sets.map(x => x.name).join() === 'メイン');
     FILES.delete('/icloud/dashboard/layout.json');
     // ▶ →「並べ方を選ぶ」→ C、「枠の中身を選ぶ」→ 右（大）→ 時計（4）＋ Parameter
-    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [1, 2] });
-    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [2, 1, 4], texts: ['デリー,東京'] });
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [2, 2] });
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 1, 4], texts: ['デリー,東京'] });
     r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev });
     t = dump(r.w);
-    check('DASHBOARD ▶ で並べ方と枠の中身（スクリプト・Parameter）を選ぶ', slotsOf(r.w).length === 2 && t.includes('DELHI') && JSON.parse(FILES.get('/icloud/dashboard/layout.json')).layout === 'C', t.slice(0, 200));
+    check('DASHBOARD ▶ で並べ方と枠の中身（スクリプト・Parameter）を選ぶ', slotsOf(r.w).length === 2 && t.includes('DELHI') && JSON.parse(FILES.get('/icloud/dashboard/layout.json')).sets[0].layout === 'C', t.slice(0, 200));
     r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, param: 'A,クリア' });
     t = dump(r.w);
     check('DASHBOARD Parameter の A〜D とクリアはすべての枠に渡る', slotsOf(r.w).length === 4 && !t.includes('#ff3b30') && !t.includes('regularMono'));
-    r = await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 3] });
+    r = await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [4, 3] });
     check('DASHBOARD ▶ →「中のウィジェットを編集」→ 並べているもの（C：カレンダー・時計）を先頭に・選んだスクリプトを開く', r.log.some(l => l.includes('」カレンダー（calendar）|時計（clock）|')) && r.log.includes('open scriptable:///run?scriptName=habit'), r.log.join(' | '));
     FILES.delete('/icloud/todo.js');
     r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), param: 'A' });
