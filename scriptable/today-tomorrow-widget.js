@@ -619,6 +619,9 @@ function nextRefresh(D) {
 // ============================================================
 // 描画・小道具
 // ============================================================
+// クリア表示では画像（ドット）は明るさで描かれ、暗い色は消えてしまう。画像の色だけ白に置き換える
+function imgColor(c) { return GLASS ? new Color("#ffffff", c.alpha) : c; }
+
 function dotMatrix(text, height, color, ghost) {
   const glyphs = String(text).split("").map(c => GLYPHS[c] || GLYPHS["-"]);
   const pitch = height / 7;
@@ -630,7 +633,7 @@ function dotMatrix(text, height, color, ghost) {
   dc.respectScreenScale = true;
   const d = pitch * 0.8, off = (pitch - d) / 2;
   const dot = (c, r, col) => {
-    dc.setFillColor(col);
+    dc.setFillColor(imgColor(col));
     dc.fillEllipse(new Rect(c * pitch + off, r * pitch + off, d, d));
   };
   let x = 0;

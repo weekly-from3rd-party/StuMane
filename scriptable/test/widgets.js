@@ -80,6 +80,12 @@ const CASES = {
   check('COUNTDOWN 大：おまかせは近い順＋今年', bandsOf(r.w).length === 4 && t.includes('"YEAR"'), String(bandsOf(r.w).length));
   t = dump((await run({ file: 'countdown-widget.js', family: 'medium', now: T(0, 10, 30), param: 'クリア' })).w);
   check('COUNTDOWN クリア：強調は縦の棒（赤ではなく文字色）・罫線は濃く 1.5pt・文字は 1 段太く', !t.includes('#ff3b30') && !t.includes('●RED') && /H 3x[\d.]+ bg#0d0d0d/.test(t) && /H 0x1\.5/.test(t) && !t.includes('regularMono'), t.slice(0, 400));
+  {
+    const w = (await run({ file: 'countdown-widget.js', family: 'large', now: T(0, 10, 30), param: 'クリア' })).w;
+    const imgs = n => n.kind === 'image' ? [n] : (n.children || []).flatMap(imgs);
+    const cols = new Set(imgs(w).flatMap(i => i.src.ops || []).map(o => o.c.hex));
+    check('COUNTDOWN クリア：ドット数字・点バーは白で描く', cols.size && [...cols].every(h => h === '#ffffff'), [...cols].join(','));
+  }
   // ▶ →「表示する内容を選ぶ」（メニュー 1 番目）→ サイズ → タップで ✓
   {
     const C = 'countdown-widget.js';

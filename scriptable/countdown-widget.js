@@ -289,7 +289,7 @@ function countBand(row, it, z) {
   mark.backgroundColor = it.hl ? P.accent : Color.clear();
   const num = hstack(row);
   num.bottomAlignContent();
-  num.size = new Size(z.dots / 7 * 17 + 6 + z.label * 0.62 * 5, 0);
+  num.size = new Size(z.dots / 7 * 17 + 6 + (GLASS && z.label < 11 ? z.label + 1 : z.label) * 0.66 * 5, 0);
   if (it.days) {
     addDots(num, String(it.days), z.dots, it.hl ? P.accent : P.ink);
     num.addSpacer(4);
@@ -307,7 +307,8 @@ function countBand(row, it, z) {
 
 // 残り時間の帯：「YEAR ●●●●○ 31 LEFT」（今日は時間か分）
 function periodBand(row, p, z) {
-  fixedText(row, p.label, mono(z.label, "semibold"), P.dim, z.label * 0.62 * 5 + 2);
+  const ls = GLASS && z.label < 11 ? z.label + 1 : z.label;   // クリアは mono が 1pt 大きくなる
+  fixedText(row, p.label, mono(z.label, "semibold"), P.dim, ls * 0.66 * 5 + 4);
   addDotRow(row, bar(p.ratio, 10), z.pitch);
   row.addSpacer();
   const v = leftValue(p);
@@ -861,6 +862,9 @@ function nextRefresh(D) {
 // ============================================================
 // 描画・小道具
 // ============================================================
+// クリア表示では画像（ドット）は明るさで描かれ、暗い色は消えてしまう。画像の色だけ白に置き換える
+function imgColor(c) { return GLASS ? new Color("#ffffff", c.alpha) : c; }
+
 function dotMatrix(text, height, color, ghost) {
   const glyphs = String(text).split("").map(c => GLYPHS[c] || GLYPHS["-"]);
   const pitch = height / 7;
@@ -872,7 +876,7 @@ function dotMatrix(text, height, color, ghost) {
   dc.respectScreenScale = true;
   const d = pitch * 0.8, off = (pitch - d) / 2;
   const dot = (c, r, col) => {
-    dc.setFillColor(col);
+    dc.setFillColor(imgColor(col));
     dc.fillEllipse(new Rect(c * pitch + off, r * pitch + off, d, d));
   };
   let x = 0;
@@ -911,13 +915,13 @@ function addDotRow(parent, states, pitch) {
   dc.setLineWidth(lw);
   states.forEach((s, i) => {
     if (s === "r" || s === "R") {
-      dc.setStrokeColor(s === "R" ? P.accent : P.ink);
+      dc.setStrokeColor(imgColor(s === "R" ? P.accent : P.ink));
       dc.strokeEllipse(new Rect(i * pitch + off + lw / 2, off + lw / 2, d - lw, d - lw));
     } else if (GLASS && !s) {
-      dc.setStrokeColor(P.faint);           // クリア：消灯は白い輪（薄い塗りは消えるため）
+      dc.setStrokeColor(imgColor(P.faint));           // クリア：消灯は白い輪（薄い塗りは消えるため）
       dc.strokeEllipse(new Rect(i * pitch + off + lw / 2, off + lw / 2, d - lw, d - lw));
     } else {
-      dc.setFillColor(s === 1 ? P.ink : s === "a" ? P.accent : P.ghost);
+      dc.setFillColor(imgColor(s === 1 ? P.ink : s === "a" ? P.accent : P.ghost));
       dc.fillEllipse(new Rect(i * pitch + off, off, d, d));
     }
   });

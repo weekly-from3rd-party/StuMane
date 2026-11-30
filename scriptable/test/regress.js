@@ -48,6 +48,9 @@ let fail = 0; const check = (n, ok, x = '') => { if (!ok) fail++; console.log((o
     const t = dump(r.w);
     const lg = dump((await run({ family: 'large', now: D.T(0, 11), events: D.A, param: 'クリア' })).w);
     check('クリア：強調は縦の棒（3pt・赤ではなく文字色）・薄字 85%・文字は 1 段太く', /H 3x14\.3 bg#0d0d0d/.test(t) && !t.includes('#ff3b30') && lg.includes('@0.85') && !t.includes('regularMono') && !r.errs.length, t.slice(0, 300));
+    const imgs = n => n.kind === 'image' ? [n] : (n.children || []).flatMap(imgs);
+    const cols = new Set(imgs(r.w).flatMap(i => i.src.ops || []).map(o => o.c.hex));
+    check('クリア：ドット数字は白で描く（暗い色の画像はクリア表示で消えるため）', cols.size && [...cols].every(h => h === '#ffffff'), [...cols].join(','));
     check('クリア：カレンダー名として扱わない（予定が出る）', t.includes('英語') || /"[^"]+"  <semibold 13/.test(t));
   }
   // 時刻ラベル：前日〜／翌日まで／24:00／終日
