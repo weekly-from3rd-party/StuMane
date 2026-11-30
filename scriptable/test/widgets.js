@@ -616,6 +616,17 @@ const CASES = {
       && JSON.parse(FILES.get('/icloud/dashboard/layout.json')).sets.map(x => x.name).join() === 'メイン,勉強', FILES.get('/icloud/dashboard/layout.json').slice(0, 80));
     r = await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [0, 3], alerts: [0] });
     check('DASHBOARD セット：削除', JSON.parse(FILES.get('/icloud/dashboard/layout.json')).sets.map(x => x.name).join() === 'メイン');
+    // 3 分割の 1/3（幅 237）のカウントダウン：残り時間の帯（LEFT・H LEFT）が横に収まる
+    FILES.set('/icloud/countdown/show-large.json', JSON.stringify(['p:YEAR', 'p:MONTH', 'p:WEEK', 'p:TODAY', 'cd:冬休み']));
+    FILES.set('/icloud/dashboard/layout.json', JSON.stringify({ sets: [{ name: 'メイン', layout: 'E', e: ['T', 'T', 'T'], split: '111', slots: { E: Array(9).fill({ w: 'countdown', p: '' }) } }] }));
+    r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30) });
+    {
+      const cd = slotsOf(r.w)[0], rows = [];
+      const walk = n => (n.children || []).forEach(c => { if (c.kind === 'stack' && c.spacing === 8) rows.push(c); walk(c); });
+      walk(cd);
+      check('DASHBOARD 1/3 のカウントダウン：残り時間の単位まで横に収まる（点バーを短く・曜日を省く）', rows.length === 5 && rows.every(x => W(x) <= cd.size.width - 32) && dump(cd).includes('"H LEFT"') && dump(cd).includes('"12.24"'), rows.map(x => Math.round(W(x))).join(','));
+    }
+    FILES.delete('/icloud/countdown/show-large.json');
     FILES.delete('/icloud/dashboard/layout.json');
     // ▶ →「並べ方を選ぶ」→ C、「枠の中身を選ぶ」→ 右（大）→ 時計（4）＋ Parameter
     await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [2, 2] });

@@ -282,6 +282,11 @@ function addBands(parent, D, list, inner, slots) {
 }
 
 // カウントダウンの帯：「● 12 DAYS  英検 2級  12.12 SAT」（いちばん近い 1 件だけ赤）
+// DASHBOARD の狭い列（3 分割の 1/3・幅 237）では横に入りきらないので、点バーを短く・日付の曜日を省く
+function narrow() {
+  return typeof __DASH__ !== "undefined" && __DASH__.width && __DASH__.width < 300;
+}
+
 function countBand(row, it, z) {
   const mark = row.addStack();
   mark.size = GLASS ? new Size(3, z.title * 1.2) : new Size(6, 6);
@@ -302,14 +307,14 @@ function countBand(row, it, z) {
   t.lineLimit = 1;
   t.minimumScaleFactor = 0.75;
   row.addSpacer();
-  addText(row, md(it.date) + " " + WEEK[it.date.getDay()], mono(z.label), P.dim);
+  addText(row, md(it.date) + (narrow() ? "" : " " + WEEK[it.date.getDay()]), mono(z.label), P.dim);
 }
 
 // 残り時間の帯：「YEAR ●●●●○ 31 LEFT」（今日は時間か分）
 function periodBand(row, p, z) {
   const ls = GLASS && z.label < 11 ? z.label + 1 : z.label;   // クリアは mono が 1pt 大きくなる
   fixedText(row, p.label, mono(z.label, "semibold"), P.dim, ls * 0.66 * 5 + 4);
-  addDotRow(row, bar(p.ratio, 10), z.pitch);
+  addDotRow(row, bar(p.ratio, narrow() ? 5 : 10), narrow() ? Math.min(z.pitch, 8) : z.pitch);
   row.addSpacer();
   const v = leftValue(p);
   const val = hstack(row);
