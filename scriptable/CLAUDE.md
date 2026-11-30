@@ -98,6 +98,7 @@ iPhone と iPad（11 インチ）に置く自作のカレンダーウィジェ�
   - app（Scriptable の予約）：`syncNotifications` を実行部の最後で毎回呼び、`habit-notify:` の予約を消して 7 日先まで `setTriggerDate` で入れ直す（今日済みの日は入れない）。iOS の通知は鳴る瞬間にコードが動かないので、記録後しばらく何も動かないと記録済みでも鳴ることがある（ユーザーに説明済み）
   - auto（ショートカットのオートメーション）：「時刻・毎日・すぐに実行 → Run Script（Parameter に習慣名、カンマで複数）」→ `notifyNow` が今日まだの習慣だけ今すぐ通知。手順は `HABIT-NOTIFY.md`
   - 通知のタップは `recordUrl`（今日を記録）。テスト環境の `Notification` は予約を `PENDING`（run をまたぐ）に、すぐの通知を log の `notify 題｜本文` に残す。**ウィジェットの中から通知を予約できるかは実機未確認**
+- HABIT の記録の同期（2026-11-30 ユーザー指摘「iPhone と iPad で共有されない」）：以前は両端末が `records.json` を丸ごと書き換えていたため、iCloud の同期が遅れると後から書いた端末の古い中身で記録が消えた。今は各端末が自分の変更だけを `habit/log-<端末ID>.json`（`[{ h: 習慣名, d: 日付, on, t: 時刻 }]`、400 日より古い日付は捨てる）に足し、`loadRecords` が `records.json`（前の形・読むだけ）＋全端末のログを時刻順に重ねる。端末 ID は `FileManager.local()` の `habit/device-id.txt`（`iphone-xxxxxx`／`ipad-xxxxxx`）。▶ のいちばん下「同期の状態を確認」（`syncInfo`）で iCloud を使っているか・端末ごとの件数と最後に書いた時刻を出す。テスト環境の FileManager に `listContents` を足した
 - HABIT の連続日数：今日済みなら今日から、まだなら昨日から数える（今日の途中で 0 に戻らない）
 - HABIT は ▶ メニューに「今日の記録をつける」「過去 7 日の記録を直す」。記録の反映には iOS の更新を待つので少し遅れることがある
 - HABIT はスクリプト名がタップ先の URL に入るため、名前を変えたらウィジェットを置き直す

@@ -284,6 +284,26 @@ const CASES = {
     check('HABIT 通知：時刻を空にすると外す', !JSON.parse(FILES.get('/icloud/habit/notify.json')).A2 && !PENDING.size);
   }
 
+  // 同期：端末ごとのログに変更だけを足し、読むときに全端末分を重ねる（1 つのファイルを上書きし合って記録が消えないように）
+  {
+    const H = 'habit-widget.js';
+    seedHabit(HAB.A);
+    const asDevice = id => FILES.set('/docs/habit/device-id.txt', id);
+    const inline = async now => (await run({ file: H, family: 'accessoryInline', now })).w.children[0].text;
+    asDevice('iphone-aaa');
+    await run({ file: H, app: true, now: T(0, 21), query: { habit: '読書' } });
+    asDevice('ipad-bbb');
+    await run({ file: H, app: true, now: T(0, 21, 5), query: { habit: '勉強' } });
+    check('HABIT 同期：iPhone と iPad の記録がどちらも残る（3/3）', (await inline(T(0, 21, 10))) === 'HABIT 3/3 ・ すべて完了', await inline(T(0, 21, 10)));
+    check('HABIT 同期：端末ごとのファイルに変更だけを書く', JSON.parse(FILES.get('/icloud/habit/log-iphone-aaa.json')).length === 1 && JSON.parse(FILES.get('/icloud/habit/log-ipad-bbb.json'))[0].h === '勉強'
+      && FILES.get('/icloud/habit/records.json') === JSON.stringify(HAB.A));
+    asDevice('iphone-aaa');
+    await run({ file: H, app: true, now: T(0, 22), query: { habit: '勉強' }, alerts: [0, 0] });
+    check('HABIT 同期：もう一方の端末でつけた記録も取り消せる（新しい方が勝つ）', (await inline(T(0, 22, 10))) === 'HABIT 2/3 ・ 次: 勉強', await inline(T(0, 22, 10)));
+    r = await run({ file: H, app: true, now: T(0, 22), sheets: [9] });
+    check('HABIT 同期：▶ →「同期の状態を確認」で端末ごとの件数', r.log.some(l => l.includes('iCloud（iPhone と iPad で共有）') && l.includes('ipad-bbb：1 件') && l.includes('iphone-aaa：2 件')), r.log.join(' | '));
+  }
+
   seedHabit(null);
   r = await run({ file: 'habit-widget.js', family: 'small', now: T(0, 10) });
   t = dump(r.w);

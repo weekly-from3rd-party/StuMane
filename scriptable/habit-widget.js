@@ -440,17 +440,68 @@ function recordPath(fm) {
   return fm.joinPath(fm.joinPath(fm.documentsDirectory(), DIR), "records.json");
 }
 
-async function loadRecords() {
-  const fm = store();
-  const p = recordPath(fm);
-  if (!fm.fileExists(p)) return {};
+// 記録の同期（2026-11-30 ユーザー指摘「iPhone と iPad で共有されない」）
+// 1 つのファイル（records.json）を両方の端末が丸ごと書き換えると、iCloud の同期が遅れたとき
+// 後から書いた端末の古い中身で、もう一方の記録が消える。そこで各端末は自分の変更（つけた・外した）だけを
+// habit/log-<端末ID>.json に足していき、読むときに records.json（前の形）＋全端末の分を時刻順に重ねる
+async function readJsonFile(fm, p, fallback) {
+  if (!fm.fileExists(p)) return fallback;
   try {
     await fm.downloadFileFromiCloud(p);
-    const rec = JSON.parse(fm.readString(p));
-    return rec && typeof rec === "object" ? rec : {};
+    return JSON.parse(fm.readString(p));
   } catch (e) {
-    return {};
+    return fallback;
   }
+}
+
+function logFiles(fm) {
+  const dir = fm.joinPath(fm.documentsDirectory(), DIR);
+  if (!fm.fileExists(dir)) return [];
+  try {
+    return fm.listContents(dir).filter(f => /^log-.+\.json$/.test(f)).map(f => fm.joinPath(dir, f));
+  } catch (e) {
+    return [];
+  }
+}
+
+async function loadRecords() {
+  const fm = store();
+  const sets = {};
+  const base = await readJsonFile(fm, recordPath(fm), {});
+  if (base && typeof base === "object") Object.keys(base).forEach(k => { if (Array.isArray(base[k])) sets[k] = new Set(base[k]); });
+  let logs = [];
+  for (const p of logFiles(fm)) {
+    const l = await readJsonFile(fm, p, []);
+    if (Array.isArray(l)) logs = logs.concat(l);
+  }
+  logs.sort((a, b) => (a.t || 0) - (b.t || 0)).forEach(e => {
+    if (!e || !e.h || !e.d) return;
+    const set = sets[e.h] || (sets[e.h] = new Set());
+    if (e.on) set.add(e.d);
+    else set.delete(e.d);
+  });
+  const rec = {};
+  Object.keys(sets).forEach(k => { if (sets[k].size) rec[k] = Array.from(sets[k]).sort().slice(-400); });
+  return rec;
+}
+
+// この端末の ID（端末ごとの保存先に 1 回だけ作る）
+function deviceId() {
+  const fm = FileManager.local();
+  const dir = fm.joinPath(fm.documentsDirectory(), DIR);
+  if (!fm.fileExists(dir)) fm.createDirectory(dir, true);
+  const p = fm.joinPath(dir, "device-id.txt");
+  if (fm.fileExists(p)) {
+    const v = fm.readString(p).trim();
+    if (v) return v;
+  }
+  const id = (Device.isPad() ? "ipad-" : "iphone-") + Math.random().toString(36).slice(2, 8);
+  fm.writeString(p, id);
+  return id;
+}
+
+function myLogPath(fm) {
+  return fm.joinPath(fm.joinPath(fm.documentsDirectory(), DIR), "log-" + deviceId() + ".json");
 }
 
 // 習慣の一覧（▶ →「習慣を編集」で保存したもの。無ければ CONFIG.habits）
@@ -535,22 +586,53 @@ function saveHabitList(list) {
   fm.writeString(habitPath(fm), JSON.stringify(list));
 }
 
-function saveRecords(rec) {
+// 今の記録との差（つけた・外した）だけを、この端末のログに足す。ログは 400 日より古い日付を捨てる
+async function saveRecords(rec) {
   const fm = store();
   const dir = fm.joinPath(fm.documentsDirectory(), DIR);
   if (!fm.fileExists(dir)) fm.createDirectory(dir, true);
-  fm.writeString(recordPath(fm), JSON.stringify(rec));
+  const cur = await loadRecords();
+  const t = Date.now();
+  const add = [];
+  new Set(Object.keys(cur).concat(Object.keys(rec))).forEach(h => {
+    const a = new Set(cur[h] || []), b = new Set(rec[h] || []);
+    b.forEach(d => { if (!a.has(d)) add.push({ h, d, on: true, t }); });
+    a.forEach(d => { if (!b.has(d)) add.push({ h, d, on: false, t }); });
+  });
+  if (!add.length) return;
+  const p = myLogPath(fm);
+  const old = await readJsonFile(fm, p, []);
+  const oldest = ymd(dayStart(new Date(), -400));
+  fm.writeString(p, JSON.stringify((Array.isArray(old) ? old : []).concat(add).filter(e => e.d >= oldest)));
 }
 
-// その日の記録をつける / 外す。古い記録は 400 日分だけ残す
+// その日の記録をつける / 外す
 async function setRecord(name, date, on) {
   const rec = await loadRecords();
   const key = ymd(date);
   const list = (rec[name] || []).filter(d => d !== key);
   if (on) list.push(key);
-  list.sort();
-  rec[name] = list.slice(-400);
-  saveRecords(rec);
+  rec[name] = list.sort();
+  await saveRecords(rec);
+}
+
+// ▶ →「同期の状態を確認」：iCloud を使っているか・端末ごとの記録の数と最後に書いた時刻
+async function syncInfo() {
+  let cloud = true;
+  try {
+    FileManager.iCloud();
+  } catch (e) {
+    cloud = false;
+  }
+  const fm = store();
+  const lines = ["保存先：" + (cloud ? "iCloud（iPhone と iPad で共有）" : "この端末だけ（iCloud が使えません）"), "この端末：" + deviceId()];
+  for (const p of logFiles(fm)) {
+    const l = await readJsonFile(fm, p, []);
+    const last = Array.isArray(l) && l.length ? new Date(Math.max(...l.map(e => e.t || 0))) : null;
+    lines.push(p.split("/").pop().replace(/^log-|\.json$/g, "") + "：" + (Array.isArray(l) ? l.length : 0) + " 件" + (last ? "（最後 " + md(last) + " " + hm(last) + "）" : ""));
+  }
+  if (!cloud) lines.push("", "Scriptable の設定 →「iCloud Drive」をオンにしてください。iPhone の 設定 → Apple アカウント → iCloud → iCloud Drive で Scriptable もオンに。");
+  await notice("同期の状態", lines.join("\n"));
 }
 
 function ymd(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
@@ -669,7 +751,7 @@ async function renameHabit(list, j) {
   if (rec[old]) {
     rec[name] = Array.from(new Set((rec[name] || []).concat(rec[old]))).sort();
     delete rec[old];
-    saveRecords(rec);
+    await saveRecords(rec);
   }
   const ns = await loadNotify();
   if (ns[old]) {
@@ -1177,7 +1259,7 @@ async function pickPhoto() {
 async function chooseAction() {
   const opts = [["今日の記録をつける", "record"], ["過去 7 日の記録を直す", "fix"], ["習慣を編集", "edit"], ["表示する習慣を選ぶ", "pick"], ["小", "small"], ["中", "medium"], ["大", "large"]];
   if (Device.isPad()) opts.push(["特大", "extraLarge"]);
-  opts.push(["ロック画面（長方形）", "accessoryRectangular"], ["透明背景を設定", "setup-clear"]);
+  opts.push(["ロック画面（長方形）", "accessoryRectangular"], ["透明背景を設定", "setup-clear"], ["同期の状態を確認", "sync"]);
   const i = await sheet("プレビュー・設定", opts.map(o => o[0]));
   return i >= 0 ? opts[i][1] : null;
 }
@@ -1213,6 +1295,8 @@ if (FROM_SHORTCUT) {
   await editMenu();
 } else if (family === "pick") {
   await pickMenu();
+} else if (family === "sync") {
+  await syncInfo();
 } else if (family === "setup-clear") {
   await setupClear();
 } else if (family) {

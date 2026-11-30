@@ -64,6 +64,7 @@ const fmOf = root => ({ documentsDirectory: () => root, joinPath: (a, b) => a.re
   readImage: p => FILES.get(p), writeImage: (p, img) => { if (!img || !img.__img) throw new TypeError('writeImage'); if (!DIRS.has(p.slice(0, p.lastIndexOf('/')))) throw new Error('no dir'); FILES.set(p, img); },
   readString: p => { const v = FILES.get(p); if (typeof v !== 'string') throw new Error('readString ' + p); return v; },
   writeString: (p, v) => { if (typeof v !== 'string') throw new TypeError('writeString'); if (!DIRS.has(p.slice(0, p.lastIndexOf('/')))) throw new Error('no dir'); FILES.set(p, v); },
+  listContents: d => { if (typeof d !== 'string') throw new TypeError('listContents'); const pre = d.replace(/\/$/, '') + '/'; return [...FILES.keys()].filter(k => k.startsWith(pre) && !k.slice(pre.length).includes('/')).map(k => k.slice(pre.length)); },
   downloadFileFromiCloud: p => { if (typeof p !== 'string') throw new TypeError('download'); return Promise.resolve(); } });
 const FileManager = { local: () => fmOf('/docs'), iCloud: () => fmOf('/icloud') };
 const reset = () => { FILES.clear(); DIRS.clear(); PENDING.clear(); };
