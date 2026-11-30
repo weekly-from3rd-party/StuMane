@@ -1,0 +1,30 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#f2f1ee;font-family:-apple-system,"Hiragino Sans","Noto Sans CJK JP",sans-serif;padding:24px;width:1540px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:30px 40px}
+.cap{font:600 14px ui-monospace,Menlo,monospace;color:#333;margin:0 0 8px}
+.note{font-size:12.5px;color:#5c5c59;margin:8px 0 0;line-height:1.6}
+.xl{width:715px;height:342px;background:#fff;border-radius:24px;padding:10px;box-sizing:border-box;display:grid;gap:8px}
+.s{border:1.5px solid rgba(13,13,13,.16);border-radius:16px;padding:10px 12px;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;overflow:hidden}
+.t{font:600 10.5px ui-monospace,Menlo,monospace;color:#5c5c59;display:flex;justify-content:space-between}
+.n{font:700 11px ui-monospace,monospace;color:#ff3b30}
+.l{height:9px;border-radius:5px;background:rgba(13,13,13,.10)}
+.l.s1{width:70%}.l.s2{width:55%}.l.s3{width:85%}
+.d{display:flex;gap:4px}.d i{width:7px;height:7px;border-radius:50%;background:#0d0d0d}.d i.o{background:rgba(13,13,13,.1)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:4px}.tiles b{aspect-ratio:1;border-radius:9px;background:rgba(13,13,13,.08)}
+</style></head><body>
+<div class="grid" id="g"></div>
+<script>
+const W={calendar:['CALENDAR','今日・明日の予定',3],countdown:['COUNTDOWN','帯で等分',3],habit:['HABIT','習慣の帯',3],todo:['TODO','今日のやること',3],clock:['CLOCK','時計・世界時計',2],launcher:['LAUNCHER','アプリのタイル',0],hourglass:['HOURGLASS','砂時計',2]};
+function slot(name,size){const [t,sub,n]=W[name];let h='<div class="s"><div class="t"><span>'+t+'</span><span>'+size+'</span></div>';
+ if(name==='launcher'){h+='<div class="tiles">'+'<b></b>'.repeat(size==='大'?16:8)+'</div>'}
+ else if(name==='habit'){for(let i=0;i<n;i++)h+='<div style="display:flex;justify-content:space-between;align-items:center"><div class="l s2" style="width:30%"></div><div class="d">'+'<i></i><i></i><i class="o"></i><i></i><i></i><i class="o"></i><i></i>'+'</div></div>'}
+ else {for(let i=0;i<(size==='大'?n*2:n);i++)h+='<div class="l s'+(i%3+1)+'"></div>'}
+ h+='<div style="font-size:11px;color:#5c5c59;margin-top:auto">'+sub+'</div></div>';return h;}
+const L=[
+ ['A：中 × 4（2×2）','grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr',[['calendar','中'],['countdown','中'],['habit','中'],['todo','中']],'いちばん多く入る。今の中サイズと同じ見た目が 4 つ。'],
+ ['B：大 1 ＋ 中 2','grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr',[['calendar','大','grid-row:1/3'],['countdown','中'],['habit','中']],'左に大（カレンダーなど情報が多いもの）、右に中を 2 つ。'],
+ ['C：大 2（左右）','grid-template-columns:1fr 1fr',[['calendar','大'],['launcher','大']],'大サイズを 2 つ並べる。'],
+ ['D：中 2 ＋ 大 1','grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr',[['clock','中'],['launcher','大','grid-row:1/3;grid-column:2'],['todo','中']],'B の左右を入れ替えたもの。'],
+];
+document.getElementById('g').innerHTML=L.map(([cap,st,slots,note])=>'<div><p class="cap">'+cap+'</p><div class="xl" style="'+st+'">'+slots.map(([n,s,ex])=>slot(n,s).replace('class="s"','class="s" style="'+(ex||'')+'"')).join('')+'</div><p class="note">'+note+'</p></div>').join('');
+</script></body></html>
