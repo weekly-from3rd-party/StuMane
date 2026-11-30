@@ -30,6 +30,7 @@
      左 / 右 … 砂時計と残り時間（30 分刻みのドット数字）を 90 度回す（長方形・小）
      だけ    … 縦長の砂時計だけを枠いっぱいに横倒しで描く（寝た姿勢で見ると縦長。向きは 左 / 右 で）
      dark    … ホーム画面で暗色
+     クリア      … ホーム画面の表示を「クリア」にしたとき用（薄い部分を濃く・文字を太く・画像を白に）
    ============================================================ */
 
 // ---------- 設定 ----------
@@ -62,7 +63,18 @@ const PALETTES = {
     faint: new Color("#f2f2f2", 0.5), ghost: new Color("#ffffff", 0.08), accent: new Color("#ff3b30"),
   },
 };
-const P = PALETTES[THEME] || PALETTES.light;
+// Parameter「クリア」：iOS のホーム画面「クリア」表示向け。色が消えて不透明度だけで描かれるので、
+// 薄字・罫線・消灯ドットを濃く、文字を 1 段太く、強調（赤）は文字色に。画像は明るさで描かれるので白にする（imgColor）
+const GLASS = PARAMS.some(p => /^(クリア|glass)$/i.test(p));
+const P = (() => {
+  const base = PALETTES[THEME] || PALETTES.light;
+  if (!GLASS) return base;
+  const ink = THEME === "dark" ? "#f2f2f2" : "#0d0d0d";
+  return Object.assign({}, base, { faint: new Color(ink, 0.85), rule: new Color(ink, 0.5), ghost: new Color(ink, 0.3), accent: new Color(ink) });
+})();
+
+// クリア表示では画像（ドット・線画）は明るさで描かれ、暗い色は消えてしまう。画像の色だけ白に置き換える
+function imgColor(c) { return GLASS ? new Color("#ffffff", c.alpha) : c; }
 // 砂時計の色：枠・砂・落ちている砂粒・空き。ロック画面は iOS が単色で塗るので白の濃淡
 const SAND = {
   home: { frame: P.dim, sand: P.ink, grain: P.accent, empty: P.ghost, text: P.ink },
@@ -247,7 +259,7 @@ function image(S, label, frame, pitch, colors, tilted, form) {
       x = TURN === "right" ? size.width - v : v;
       y = TURN === "right" ? u : size.height - u;
     }
-    dc.setFillColor(m.color);
+    dc.setFillColor(imgColor(m.color));
     dc.fillEllipse(new Rect(x - m.d / 2, y - m.d / 2, m.d, m.d));
   });
   return dc.getImage();
@@ -436,10 +448,12 @@ function centered(parent, img) {
 function hstack(parent) { const s = parent.addStack(); s.layoutHorizontally(); return s; }
 function vstack(parent) { const s = parent.addStack(); s.layoutVertically(); return s; }
 
+// クリアのときは 1 段太く、11pt 未満の小さい文字は 1pt 大きく
 function mono(size, weight) {
-  const name = { medium: "mediumMonospacedSystemFont", semibold: "semiboldMonospacedSystemFont" }[weight]
+  const w = GLASS ? { medium: "semibold", semibold: "semibold" }[weight] || "medium" : weight;
+  const name = { medium: "mediumMonospacedSystemFont", semibold: "semiboldMonospacedSystemFont" }[w]
     || "regularMonospacedSystemFont";
-  return Font[name](size);
+  return Font[name](GLASS && size < 11 ? size + 1 : size);
 }
 
 function pad2(n) { return String(n).padStart(2, "0"); }

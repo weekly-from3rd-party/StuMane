@@ -39,6 +39,7 @@
    ウィジェット設定の「Parameter」（任意・カンマ区切り）
      読書        … その習慣だけ表示（小サイズは 1 つ目を大きく表示）
      dark        … 暗色テーマ（文字が白。暗い壁紙向け）
+     クリア      … ホーム画面の表示を「クリア」にしたとき用（薄い部分を濃く・文字を太く・画像を白に）
      透明        … 背景を透明に（設定方法は TODAY / TOMORROW と同じ）
      例）透明,読書
 
@@ -58,7 +59,7 @@ const PARAMS = String(args.widgetParameter || "")
   .split(/[,、]/).map(s => s.trim()).filter(Boolean);
 const THEME = PARAMS.map(p => p.toLowerCase()).find(p => p === "dark" || p === "light") || CONFIG.theme;
 const CLEAR = PARAMS.some(p => /^(透明|clear)$/i.test(p));
-const PICK = PARAMS.filter(p => !/^(dark|light|透明|clear)$/i.test(p));   // 表示する習慣（Parameter）
+const PICK = PARAMS.filter(p => !/^(dark|light|透明|clear|クリア|glass)$/i.test(p));   // 表示する習慣（Parameter）
 
 // 一覧のうち Parameter で選んだものだけ（選んだものが一覧に無ければ全部）
 function shown(list) {
@@ -79,7 +80,18 @@ const PALETTES = {
     ghost: new Color("#ffffff", 0.08), accent: new Color("#ff3b30"),
   },
 };
-const P = PALETTES[THEME] || PALETTES.light;
+// Parameter「クリア」：iOS のホーム画面「クリア」表示向け。色が消えて不透明度だけで描かれるので、
+// 薄字・罫線・消灯ドットを濃く、文字を 1 段太く、強調（赤）は文字色に。画像は明るさで描かれるので白にする（imgColor）
+const GLASS = PARAMS.some(p => /^(クリア|glass)$/i.test(p));
+const P = (() => {
+  const base = PALETTES[THEME] || PALETTES.light;
+  if (!GLASS) return base;
+  const ink = THEME === "dark" ? "#f2f2f2" : "#0d0d0d";
+  return Object.assign({}, base, { faint: new Color(ink, 0.85), rule: new Color(ink, 0.5), ghost: new Color(ink, 0.3), accent: new Color(ink) });
+})();
+
+// クリア表示では画像（ドット・線画）は明るさで描かれ、暗い色は消えてしまう。画像の色だけ白に置き換える
+function imgColor(c) { return GLASS ? new Color("#ffffff", c.alpha) : c; }
 
 const WEEK = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 const WEEK1 = ["S", "M", "T", "W", "T", "F", "S"];
@@ -841,7 +853,7 @@ function dotMatrix(text, height, color, ghost) {
   dc.respectScreenScale = true;
   const d = pitch * 0.8, off = (pitch - d) / 2;
   const dot = (c, r, col) => {
-    dc.setFillColor(col);
+    dc.setFillColor(imgColor(col));
     dc.fillEllipse(new Rect(c * pitch + off, r * pitch + off, d, d));
   };
   let x = 0;
@@ -880,10 +892,10 @@ function addDotRow(parent, states, pitch) {
   dc.setLineWidth(lw);
   states.forEach((s, i) => {
     if (s === "r" || s === "R") {
-      dc.setStrokeColor(s === "R" ? P.accent : P.ink);
+      dc.setStrokeColor(imgColor(s === "R" ? P.accent : P.ink));
       dc.strokeEllipse(new Rect(i * pitch + off + lw / 2, off + lw / 2, d - lw, d - lw));
     } else {
-      dc.setFillColor(s === 1 ? P.ink : s === "a" ? P.accent : P.ghost);
+      dc.setFillColor(imgColor(s === 1 ? P.ink : s === "a" ? P.accent : P.ghost));
       dc.fillEllipse(new Rect(i * pitch + off, off, d, d));
     }
   });
@@ -918,7 +930,7 @@ function addNote(parent, text, indent, font, color) {
 
 function addRule(parent) {
   const r = hstack(parent);
-  r.size = new Size(0, 1);
+  r.size = new Size(0, GLASS ? 1.5 : 1);
   r.backgroundColor = P.rule;
   r.addSpacer();
 }
@@ -941,15 +953,18 @@ function centerLine(parent, str, font) {
 function hstack(parent) { const s = parent.addStack(); s.layoutHorizontally(); return s; }
 function vstack(parent) { const s = parent.addStack(); s.layoutVertically(); return s; }
 
+// クリアのときは 1 段太く、11pt 未満の小さい文字は 1pt 大きく
 function mono(size, weight) {
-  const name = { medium: "mediumMonospacedSystemFont", semibold: "semiboldMonospacedSystemFont" }[weight]
+  const w = GLASS ? { medium: "semibold", semibold: "semibold" }[weight] || "medium" : weight;
+  const name = { medium: "mediumMonospacedSystemFont", semibold: "semiboldMonospacedSystemFont" }[w]
     || "regularMonospacedSystemFont";
-  return Font[name](size);
+  return Font[name](GLASS && size < 11 ? size + 1 : size);
 }
 function sys(size, weight) {
-  const name = { medium: "mediumSystemFont", semibold: "semiboldSystemFont", bold: "boldSystemFont" }[weight]
+  const w = GLASS ? { medium: "semibold", semibold: "bold", bold: "bold" }[weight] || "medium" : weight;
+  const name = { medium: "mediumSystemFont", semibold: "semiboldSystemFont", bold: "boldSystemFont" }[w]
     || "systemFont";
-  return Font[name](size);
+  return Font[name](GLASS && size < 11 ? size + 1 : size);
 }
 
 function clean(s) { return String(s || "").replace(/\s+/g, " ").trim() || "（無題）"; }

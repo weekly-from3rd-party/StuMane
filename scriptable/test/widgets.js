@@ -27,16 +27,16 @@ const HAB = {
 const CASES = {
   'countdown-widget.js': [['通常', {}], ['クリア', { param: 'クリア' }], ['年', { param: '年' }], ['絞り込み・該当なし', { param: 'ないもの' }], ['大晦日', { now: new FDate(2026, 11, 31, 23, 50) }],
                           ['透明未設定', { param: '透明' }]],
-  'todo-widget.js': [['通常', { reminders: REM.A }], ['過多', { reminders: REM.MANY }], ['長文', { reminders: REM.LONG }], ['完了', { reminders: REM.DONE }],
+  'todo-widget.js': [['通常', { reminders: REM.A }], ['過多', { reminders: REM.MANY }], ['長文', { reminders: REM.LONG }], ['完了', { reminders: REM.DONE }], ['クリア', { reminders: REM.MANY, param: 'クリア' }],
                      ['空', { reminders: [] }], ['権限なし', { remFail: true }], ['透明未設定', { reminders: REM.A, param: '透明' }]],
-  'clock-widget.js': [['通常', {}], ['0時台', { now: T(0, 0, 30) }], ['都市指定', { param: 'シドニー,オークランド,デリー' }], ['透明未設定', { param: '透明' }]],
-  'launcher-widget.js': [['1 ページ目', {}], ['2 ページ目', { param: '2' }], ['空ページ', { param: '9' }], ['透明未設定', { param: '透明' }]],
+  'clock-widget.js': [['通常', {}], ['0時台', { now: T(0, 0, 30) }], ['都市指定', { param: 'シドニー,オークランド,デリー' }], ['クリア', { param: 'デリー,東京,クリア' }], ['透明未設定', { param: '透明' }]],
+  'launcher-widget.js': [['1 ページ目', {}], ['2 ページ目', { param: '2' }], ['空ページ', { param: '9' }], ['クリア', { param: 'クリア' }], ['透明未設定', { param: '透明' }]],
   'tilt-clock-widget.js': [['ちょうど', { now: T(0, 23, 0) }], ['半', { now: T(0, 23, 40) }], ['1 桁', { now: T(0, 7, 40) }], ['右', { now: T(0, 23, 40), param: '右' }],
                            ['時刻', { now: T(0, 23, 40), param: '時刻' }], ['半の印', { now: T(0, 7, 40), param: '半' }]],
   'hourglass-widget.js': [['動いている', { now: T(1, 2, 0), hg: [T(1, 0), T(1, 6)] }], ['終わった', { now: T(1, 7, 0), hg: [T(1, 0), T(1, 6)] }],
-                          ['待機', { now: T(1, 2, 0), hg: null }], ['左', { now: T(1, 2, 0), hg: [T(1, 0), T(1, 6)], param: '左' }],
+                          ['待機', { now: T(1, 2, 0), hg: null }], ['クリア', { now: T(1, 2, 0), hg: [T(1, 0), T(1, 6)], param: 'クリア' }], ['左', { now: T(1, 2, 0), hg: [T(1, 0), T(1, 6)], param: '左' }],
                           ['だけ', { now: T(1, 2, 0), hg: [T(1, 0), T(1, 6)], param: 'だけ,右' }]],
-  'habit-widget.js': [['通常', { hab: HAB.A }], ['記録なし', { hab: HAB.NONE }], ['1 つだけ', { hab: HAB.A, param: '読書' }], ['透明未設定', { hab: HAB.A, param: '透明' }]],
+  'habit-widget.js': [['通常', { hab: HAB.A }], ['記録なし', { hab: HAB.NONE }], ['1 つだけ', { hab: HAB.A, param: '読書' }], ['クリア', { hab: HAB.A, param: 'クリア' }], ['透明未設定', { hab: HAB.A, param: '透明' }]],
 };
 
 (async () => {
@@ -86,6 +86,16 @@ const CASES = {
     const cols = new Set(imgs(w).flatMap(i => i.src.ops || []).map(o => o.c.hex));
     check('COUNTDOWN クリア：ドット数字・点バーは白で描く', cols.size && [...cols].every(h => h === '#ffffff'), [...cols].join(','));
   }
+  // クリア：5 本も、画像（ドット・線画）は白・文字はグループ名やセット名として扱わない
+  for (const [f, o] of [['habit-widget.js', {}], ['todo-widget.js', { reminders: REM.A }], ['clock-widget.js', {}], ['launcher-widget.js', {}], ['hourglass-widget.js', {}]]) {
+    if (f === 'habit-widget.js') seedHabit(HAB.A);
+    const rr = await run(Object.assign({ file: f, family: 'large', now: T(0, 10, 30), param: 'クリア' }, o));
+    const imgs = n => n.kind === 'image' ? [n] : (n.children || []).flatMap(imgs);
+    const cols = new Set(imgs(rr.w).flatMap(i => (i.src.ops || []).map(x => x.c.hex)).concat(imgs(rr.w).filter(i => i.tintColor).map(i => i.tintColor.hex)));
+    const tt = dump(rr.w);
+    check('クリア ' + f + '：画像は白・赤は使わない・罫線 1.5pt・文字は太く', !rr.errs.length && [...cols].every(h => h === '#ffffff') && !tt.includes('#ff3b30') && !tt.includes('regularMono'), [...cols].join(',') + ' ' + (rr.errs[0] || ''));
+  }
+  reset();
   // ▶ →「表示する内容を選ぶ」（メニュー 1 番目）→ サイズ → タップで ✓
   {
     const C = 'countdown-widget.js';

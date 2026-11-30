@@ -39,6 +39,7 @@
      勉強  … そのセットを表示（入れなければ最初のセット）
      2     … 2 ページ目（中は 9〜16 個目、大は 17〜32 個目）を表示
      dark  … 暗色テーマ（文字が白。暗い壁紙向け）
+     クリア      … ホーム画面の表示を「クリア」にしたとき用（薄い部分を濃く・文字を太く・画像を白に）
      透明  … 背景を透明に（設定方法は TODAY / TOMORROW と同じ）
      例）勉強,2　／　透明,生活
 
@@ -78,7 +79,7 @@ const THEME = PARAMS.map(p => p.toLowerCase()).find(p => p === "dark" || p === "
 const CLEAR = PARAMS.some(p => /^(透明|clear)$/i.test(p));
 const PAGE = Math.max(1, parseInt(PARAMS.find(p => /^\d+$/.test(p)) || "1", 10));
 // 数字・dark・透明 以外はセット名
-const SET_NAME = PARAMS.find(p => !/^\d+$/.test(p) && !/^(dark|light|透明|clear)$/i.test(p)) || "";
+const SET_NAME = PARAMS.find(p => !/^\d+$/.test(p) && !/^(dark|light|透明|clear|クリア|glass)$/i.test(p)) || "";
 
 // ---------- 色（Nothing デザインテンプレ：白基調） ----------
 const PALETTES = {
@@ -93,7 +94,18 @@ const PALETTES = {
     ghost: new Color("#ffffff", 0.08), accent: new Color("#ff3b30"),
   },
 };
-const P = PALETTES[THEME] || PALETTES.light;
+// Parameter「クリア」：iOS のホーム画面「クリア」表示向け。色が消えて不透明度だけで描かれるので、
+// 薄字・罫線・消灯ドットを濃く、文字を 1 段太く、強調（赤）は文字色に。画像は明るさで描かれるので白にする（imgColor）
+const GLASS = PARAMS.some(p => /^(クリア|glass)$/i.test(p));
+const P = (() => {
+  const base = PALETTES[THEME] || PALETTES.light;
+  if (!GLASS) return base;
+  const ink = THEME === "dark" ? "#f2f2f2" : "#0d0d0d";
+  return Object.assign({}, base, { faint: new Color(ink, 0.85), rule: new Color(ink, 0.5), ghost: new Color(ink, 0.3), accent: new Color(ink) });
+})();
+
+// クリア表示では画像（ドット・線画）は明るさで描かれ、暗い色は消えてしまう。画像の色だけ白に置き換える
+function imgColor(c) { return GLASS ? new Color("#ffffff", c.alpha) : c; }
 
 const WEEK = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
@@ -227,12 +239,14 @@ function addTile(parent, app, g, now, tap) {
     const img = tile.addImage(photo);
     img.imageSize = new Size(g.icon, g.icon);
   } else {
-    tile.backgroundColor = app.style === "invert" ? P.ink : P.ghost;
+    // クリア：黒地のタイルは白一色になり線画が消えるので、ほかと同じ薄い地＋白い線画に
+    const inv = app.style === "invert" && !GLASS;
+    tile.backgroundColor = inv ? P.ink : P.ghost;
     tile.addSpacer();
     const img = tile.addImage(symbol(app.icon, g.icon));
     const s = Math.round(g.icon * 0.5);
     img.imageSize = new Size(s, s);
-    img.tintColor = app.style === "invert" ? P.bg : app.style === "accent" ? P.accent : P.ink;
+    img.tintColor = imgColor(inv ? P.bg : app.style === "accent" ? P.accent : P.ink);
     tile.addSpacer();
   }
   top.addSpacer();
@@ -1129,7 +1143,7 @@ async function askSetName(title, text, sets) {
   const raw = await askText(title, "例：勉強、生活、朝。ウィジェットの Parameter にこの名前を入れて使います。", text, "セットの名前");
   if (raw === null) return null;
   const name = raw.replace(/[,、]/g, " ").replace(/\s+/g, " ").trim();
-  if (!name || /^\d+$/.test(name) || /^(dark|light|透明|clear)$/i.test(name)) {
+  if (!name || /^\d+$/.test(name) || /^(dark|light|透明|clear|クリア|glass)$/i.test(name)) {
     await notice("使えない名前です", "空・数字だけ・dark・light・透明 は使えません。");
     return null;
   }
@@ -1229,7 +1243,7 @@ function dotMatrix(text, height, color, ghost) {
   dc.respectScreenScale = true;
   const d = pitch * 0.8, off = (pitch - d) / 2;
   const dot = (c, r, col) => {
-    dc.setFillColor(col);
+    dc.setFillColor(imgColor(col));
     dc.fillEllipse(new Rect(c * pitch + off, r * pitch + off, d, d));
   };
   let x = 0;
@@ -1268,10 +1282,10 @@ function addDotRow(parent, states, pitch) {
   dc.setLineWidth(lw);
   states.forEach((s, i) => {
     if (s === "r" || s === "R") {
-      dc.setStrokeColor(s === "R" ? P.accent : P.ink);
+      dc.setStrokeColor(imgColor(s === "R" ? P.accent : P.ink));
       dc.strokeEllipse(new Rect(i * pitch + off + lw / 2, off + lw / 2, d - lw, d - lw));
     } else {
-      dc.setFillColor(s === 1 ? P.ink : s === "a" ? P.accent : P.ghost);
+      dc.setFillColor(imgColor(s === 1 ? P.ink : s === "a" ? P.accent : P.ghost));
       dc.fillEllipse(new Rect(i * pitch + off, off, d, d));
     }
   });
@@ -1306,7 +1320,7 @@ function addNote(parent, text, indent, font, color) {
 
 function addRule(parent) {
   const r = hstack(parent);
-  r.size = new Size(0, 1);
+  r.size = new Size(0, GLASS ? 1.5 : 1);
   r.backgroundColor = P.rule;
   r.addSpacer();
 }
@@ -1329,15 +1343,18 @@ function centerLine(parent, str, font) {
 function hstack(parent) { const s = parent.addStack(); s.layoutHorizontally(); return s; }
 function vstack(parent) { const s = parent.addStack(); s.layoutVertically(); return s; }
 
+// クリアのときは 1 段太く、11pt 未満の小さい文字は 1pt 大きく
 function mono(size, weight) {
-  const name = { medium: "mediumMonospacedSystemFont", semibold: "semiboldMonospacedSystemFont" }[weight]
+  const w = GLASS ? { medium: "semibold", semibold: "semibold" }[weight] || "medium" : weight;
+  const name = { medium: "mediumMonospacedSystemFont", semibold: "semiboldMonospacedSystemFont" }[w]
     || "regularMonospacedSystemFont";
-  return Font[name](size);
+  return Font[name](GLASS && size < 11 ? size + 1 : size);
 }
 function sys(size, weight) {
-  const name = { medium: "mediumSystemFont", semibold: "semiboldSystemFont", bold: "boldSystemFont" }[weight]
+  const w = GLASS ? { medium: "semibold", semibold: "bold", bold: "bold" }[weight] || "medium" : weight;
+  const name = { medium: "mediumSystemFont", semibold: "semiboldSystemFont", bold: "boldSystemFont" }[w]
     || "systemFont";
-  return Font[name](size);
+  return Font[name](GLASS && size < 11 ? size + 1 : size);
 }
 
 function clean(s) { return String(s || "").replace(/\s+/g, " ").trim() || "（無題）"; }
