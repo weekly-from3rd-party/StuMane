@@ -282,7 +282,7 @@ function addBands(parent, D, list, inner, slots) {
 }
 
 // カウントダウンの帯：「● 12 DAYS  英検 2級  12.12 SAT」（いちばん近い 1 件だけ赤）
-// DASHBOARD の狭い列（3 分割の 1/3・幅 237）では横に入りきらないので、点バーを短く・日付の曜日を省く
+// DASHBOARD の狭い列（3 分割の 1/3・幅 237）では横に入りきらないので、点の間隔を詰め・日付の曜日を省く
 function narrow() {
   return typeof __DASH__ !== "undefined" && __DASH__.width && __DASH__.width < 300;
 }
@@ -314,20 +314,20 @@ function countBand(row, it, z) {
 function periodBand(row, p, z) {
   const ls = GLASS && z.label < 11 ? z.label + 1 : z.label;   // クリアは mono が 1pt 大きくなる
   fixedText(row, p.label, mono(z.label, "semibold"), P.dim, ls * 0.66 * 5 + 4);
-  addDotRow(row, bar(p.ratio, narrow() ? 5 : 10), narrow() ? Math.min(z.pitch, 8) : z.pitch);
+  addDotRow(row, bar(p.ratio, 10), narrow() ? Math.min(z.pitch, 8) : z.pitch);
   row.addSpacer();
   const v = leftValue(p);
   const val = hstack(row);
   val.bottomAlignContent();
   addDots(val, v.n, z.dots * 0.8, P.ink);
   val.addSpacer(4);
-  addText(val, v.unit ? v.unit + " LEFT" : "LEFT", mono(z.label, "semibold"), P.dim);
+  addText(val, v.short, mono(z.label, "semibold"), P.dim);   // 残りの単位：日 d／時間 h／分 m（2026-11-30 ユーザー指定）
 }
 
 // 残りをドット数字にする値：日（単位なし）／今日は H か M
 function leftValue(p) {
-  if (p.label !== "TODAY") return { n: String(p.left), unit: "" };
-  return p.minutes >= 60 ? { n: String(Math.floor(p.minutes / 60)), unit: "H" } : { n: String(p.minutes), unit: "M" };
+  if (p.label !== "TODAY") return { n: String(p.left), unit: "", short: "d" };
+  return p.minutes >= 60 ? { n: String(Math.floor(p.minutes / 60)), unit: "H", short: "h" } : { n: String(p.minutes), unit: "M", short: "m" };
 }
 
 function clamp(v, lo, hi) { return Math.round(Math.max(lo, Math.min(hi, v)) * 2) / 2; }
