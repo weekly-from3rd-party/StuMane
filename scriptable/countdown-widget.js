@@ -29,6 +29,7 @@
      期末試験     … 名前にこの語を含むカウントダウンだけ表示
      dark         … 暗色テーマ（文字が白。暗い壁紙向け）
      透明         … 背景を透明に（設定方法は TODAY / TOMORROW と同じ）
+     クリア       … ホーム画面の表示を「クリア」にしたとき用（薄い部分を濃く・文字を太く）
      例）透明,期末試験
 
    表示する内容（サイズごと）
@@ -59,7 +60,7 @@ const PARAMS = String(args.widgetParameter || "")
 const THEME = PARAMS.map(p => p.toLowerCase()).find(p => p === "dark" || p === "light") || CONFIG.theme;
 const CLEAR = PARAMS.some(p => /^(透明|clear)$/i.test(p));
 const MODES = { "年": "YEAR", year: "YEAR", "月": "MONTH", month: "MONTH", "週": "WEEK", week: "WEEK" };
-const OTHER = PARAMS.filter(p => !/^(dark|light|透明|clear)$/i.test(p));
+const OTHER = PARAMS.filter(p => !/^(dark|light|透明|clear|クリア|glass)$/i.test(p));
 const MODE = OTHER.map(p => MODES[p.toLowerCase()]).find(Boolean) || null;
 const TITLES = OTHER.filter(p => !MODES[p.toLowerCase()]);
 
@@ -76,7 +77,15 @@ const PALETTES = {
     ghost: new Color("#ffffff", 0.08), accent: new Color("#ff3b30"),
   },
 };
-const P = PALETTES[THEME] || PALETTES.light;
+// Parameter「クリア」：iOS のホーム画面「クリア」表示向け。色が消えて不透明度だけで描かれるので、
+// 薄字・罫線・消灯ドットを濃く、文字を 1 段太く、強調を赤い点から縦の棒（形）にする
+const GLASS = PARAMS.some(p => /^(クリア|glass)$/i.test(p));
+const P = (() => {
+  const base = PALETTES[THEME] || PALETTES.light;
+  if (!GLASS) return base;
+  const ink = THEME === "dark" ? "#f2f2f2" : "#0d0d0d";
+  return Object.assign({}, base, { faint: new Color(ink, 0.85), rule: new Color(ink, 0.5), ghost: new Color(ink, 0.3) });
+})();
 
 const WEEK = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
@@ -274,8 +283,8 @@ function addBands(parent, D, list, inner, slots) {
 // カウントダウンの帯：「● 12 DAYS  英検 2級  12.12 SAT」（いちばん近い 1 件だけ赤）
 function countBand(row, it, z) {
   const mark = row.addStack();
-  mark.size = new Size(6, 6);
-  mark.cornerRadius = 3;
+  mark.size = GLASS ? new Size(3, z.title * 1.2) : new Size(6, 6);
+  mark.cornerRadius = GLASS ? 1.5 : 3;
   mark.backgroundColor = it.hl ? P.accent : Color.clear();
   const num = hstack(row);
   num.bottomAlignContent();
@@ -903,6 +912,9 @@ function addDotRow(parent, states, pitch) {
     if (s === "r" || s === "R") {
       dc.setStrokeColor(s === "R" ? P.accent : P.ink);
       dc.strokeEllipse(new Rect(i * pitch + off + lw / 2, off + lw / 2, d - lw, d - lw));
+    } else if (GLASS && !s) {
+      dc.setStrokeColor(P.faint);           // クリア：消灯は白い輪（薄い塗りは消えるため）
+      dc.strokeEllipse(new Rect(i * pitch + off + lw / 2, off + lw / 2, d - lw, d - lw));
     } else {
       dc.setFillColor(s === 1 ? P.ink : s === "a" ? P.accent : P.ghost);
       dc.fillEllipse(new Rect(i * pitch + off, off, d, d));
@@ -939,7 +951,7 @@ function addNote(parent, text, indent, font, color) {
 
 function addRule(parent) {
   const r = hstack(parent);
-  r.size = new Size(0, 1);
+  r.size = new Size(0, GLASS ? 1.5 : 1);
   r.backgroundColor = P.rule;
   r.addSpacer();
 }
@@ -962,15 +974,18 @@ function centerLine(parent, str, font) {
 function hstack(parent) { const s = parent.addStack(); s.layoutHorizontally(); return s; }
 function vstack(parent) { const s = parent.addStack(); s.layoutVertically(); return s; }
 
+// クリアのときは 1 段太く、11pt 未満の小さい文字は 1pt 大きく
 function mono(size, weight) {
-  const name = { medium: "mediumMonospacedSystemFont", semibold: "semiboldMonospacedSystemFont" }[weight]
+  const w = GLASS ? { medium: "semibold", semibold: "semibold" }[weight] || "medium" : weight;
+  const name = { medium: "mediumMonospacedSystemFont", semibold: "semiboldMonospacedSystemFont" }[w]
     || "regularMonospacedSystemFont";
-  return Font[name](size);
+  return Font[name](GLASS && size < 11 ? size + 1 : size);
 }
 function sys(size, weight) {
-  const name = { medium: "mediumSystemFont", semibold: "semiboldSystemFont", bold: "boldSystemFont" }[weight]
+  const w = GLASS ? { medium: "semibold", semibold: "bold", bold: "bold" }[weight] || "medium" : weight;
+  const name = { medium: "mediumSystemFont", semibold: "semiboldSystemFont", bold: "boldSystemFont" }[w]
     || "systemFont";
-  return Font[name](size);
+  return Font[name](GLASS && size < 11 ? size + 1 : size);
 }
 
 function clean(s) { return String(s || "").replace(/\s+/g, " ").trim() || "（無題）"; }

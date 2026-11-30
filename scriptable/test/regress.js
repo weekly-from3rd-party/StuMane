@@ -42,6 +42,14 @@ let fail = 0; const check = (n, ok, x = '') => { if (!ok) fail++; console.log((o
     r = await run({ app: true, now: D.T(0, 11), events: ev2, sheets: [5, 0, 2], alerts: [0] });
     check('グループ：削除', JSON.parse(FILES.get('/icloud/today-tomorrow/groups.json')).length === 0);
   }
+  // Parameter「クリア」：薄字・罫線を濃く、強調は縦の棒、グループ名と混ぜても絞り込みに使わない
+  r = await run({ family: 'medium', now: D.T(0, 11), events: D.A, param: 'クリア' });
+  {
+    const t = dump(r.w);
+    const lg = dump((await run({ family: 'large', now: D.T(0, 11), events: D.A, param: 'クリア' })).w);
+    check('クリア：強調は縦の棒（3pt）・薄字 85%・文字は 1 段太く', /H 3x14\.3 bg#ff3b30/.test(t) && lg.includes('@0.85') && !t.includes('regularMono') && !r.errs.length, t.slice(0, 300));
+    check('クリア：カレンダー名として扱わない（予定が出る）', t.includes('英語') || /"[^"]+"  <semibold 13/.test(t));
+  }
   // 時刻ラベル：前日〜／翌日まで／24:00／終日
   r = await run({ family: 'large', now: D.T(0, 0, 30), events: [D.ev('夜間観察', D.T(-1, 22), D.T(0, 1), '野外'), D.ev('徹夜', D.T(0, 20), D.T(1, 0), ''),
                   D.ev('夜行バス', D.T(0, 23), D.T(1, 2), '札幌駅')] });

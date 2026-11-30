@@ -17,6 +17,7 @@
      大学,バイト … そのカレンダーだけ表示（カレンダー名を直接書いてもよい）
      dark        … 暗色テーマ（文字が白。暗い壁紙向け）
      透明        … 背景を透明に（下の「透明背景の設定」が必要）
+     クリア      … ホーム画面の表示を「クリア」にしたとき用（薄い部分を濃く・文字を太く）
      例）透明,大学
 
    アプリ内で ▶ 実行すると、サイズを選んでプレビューできます。
@@ -49,7 +50,7 @@ const THEME = PARAMS.map(p => p.toLowerCase()).find(p => p === "dark" || p === "
 const CLEAR = PARAMS.some(p => /^(透明|clear)$/i.test(p));
 // Parameter の名前（グループ名かカレンダー名）。グループは loadData で展開する
 const CAL_NAMES = (() => {
-  const names = PARAMS.filter(p => !/^(dark|light|透明|clear)$/i.test(p));
+  const names = PARAMS.filter(p => !/^(dark|light|透明|clear|クリア|glass)$/i.test(p));
   return names.length ? names : CONFIG.calendars;
 })();
 let PREVIEW_NAMES = null;   // ▶ のプレビューで選んだグループ（Parameter の代わり）
@@ -67,7 +68,17 @@ const PALETTES = {
     ghost: new Color("#ffffff", 0.08), accent: new Color("#ff3b30"),
   },
 };
-const P = PALETTES[THEME] || PALETTES.light;
+// Parameter「クリア」：iOS のホーム画面「クリア」表示向け。色が消えて不透明度だけで描かれるので、
+// 薄字・罫線・消灯ドットを濃く、文字を 1 段太く、強調を赤い点から縦の棒（形）にする
+const GLASS = PARAMS.some(p => /^(クリア|glass)$/i.test(p));
+const P = (() => {
+  const base = PALETTES[THEME] || PALETTES.light;
+  if (!GLASS) return base;
+  const ink = THEME === "dark" ? "#f2f2f2" : "#0d0d0d";
+  return Object.assign({}, base, { faint: new Color(ink, 0.85), rule: new Color(ink, 0.5), ghost: new Color(ink, 0.3) });
+})();
+
+function markW(s) { return GLASS ? 3 : s.mark; }
 
 const WEEK = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
@@ -435,9 +446,9 @@ function addEventRow(parent, e, s, url) {
   const l1 = hstack(row);
   l1.centerAlignContent();
   l1.spacing = s.gap;
-  const mark = l1.addStack();           // 進行中 / 次の予定だけ赤い点
-  mark.size = new Size(s.mark, s.mark);
-  mark.cornerRadius = s.mark / 2;
+  const mark = l1.addStack();           // 進行中 / 次の予定だけ赤い点（クリアは縦の棒）
+  mark.size = GLASS ? new Size(markW(s), s.titleSize * 1.1) : new Size(s.mark, s.mark);
+  mark.cornerRadius = GLASS ? 1.5 : s.mark / 2;
   mark.backgroundColor = e.hl ? P.accent : Color.clear();
   const ink = e.past ? P.faint : P.ink;   // 終わった予定（特大だけに出る）は薄字
   fixedText(l1, e.startLabel, mono(s.startSize, "medium"), e.hl ? P.accent : ink, s.timeW);
@@ -451,7 +462,7 @@ function addEventRow(parent, e, s, url) {
   l2.centerAlignContent();
   l2.spacing = s.gap;
   const pad = l2.addStack();            // マーカーの下は空ける
-  pad.size = new Size(s.mark, 0);
+  pad.size = new Size(markW(s), 0);
   fixedText(l2, e.endLabel, mono(s.endSize), e.past ? P.faint : P.dim, s.timeW);
   if (e.loc) addText(l2, e.loc, sys(s.locSize), e.past ? P.faint : P.dim);
   l2.addSpacer();
@@ -498,7 +509,7 @@ function fitSection(list, budget, s, head) {
 function renderList(parent, day, fit, s) {
   const box = vstack(parent);
   box.spacing = s.rowGap;
-  const indent = s.mark + s.gap;
+  const indent = markW(s) + s.gap;
   if (!fit.shown.length && !fit.more) {
     addNote(box, day.isToday ? todayEmptyText(day) : "予定なし", indent, sys(12), P.dim);
   }
@@ -656,7 +667,7 @@ function addText(parent, str, font, color) {
 
 function addRule(parent) {
   const r = hstack(parent);
-  r.size = new Size(0, 1);
+  r.size = new Size(0, GLASS ? 1.5 : 1);
   r.backgroundColor = P.rule;
   r.addSpacer();
 }
@@ -672,15 +683,18 @@ function centerLine(parent, str, font) {
 function hstack(parent) { const s = parent.addStack(); s.layoutHorizontally(); return s; }
 function vstack(parent) { const s = parent.addStack(); s.layoutVertically(); return s; }
 
+// クリアのときは 1 段太く、11pt 未満の小さい文字は 1pt 大きく
 function mono(size, weight) {
-  const name = { medium: "mediumMonospacedSystemFont", semibold: "semiboldMonospacedSystemFont" }[weight]
+  const w = GLASS ? { medium: "semibold", semibold: "semibold" }[weight] || "medium" : weight;
+  const name = { medium: "mediumMonospacedSystemFont", semibold: "semiboldMonospacedSystemFont" }[w]
     || "regularMonospacedSystemFont";
-  return Font[name](size);
+  return Font[name](GLASS && size < 11 ? size + 1 : size);
 }
 function sys(size, weight) {
-  const name = { medium: "mediumSystemFont", semibold: "semiboldSystemFont", bold: "boldSystemFont" }[weight]
+  const w = GLASS ? { medium: "semibold", semibold: "bold", bold: "bold" }[weight] || "medium" : weight;
+  const name = { medium: "mediumSystemFont", semibold: "semiboldSystemFont", bold: "boldSystemFont" }[w]
     || "systemFont";
-  return Font[name](size);
+  return Font[name](GLASS && size < 11 ? size + 1 : size);
 }
 
 function dayStart(d, offset) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset); }
@@ -994,7 +1008,7 @@ async function askGroupName(title, text, others) {
   a.addCancelAction("キャンセル");
   if ((await a.presentAlert()) !== 0) return null;
   const name = String(a.textFieldValue(0) || "").replace(/[,、]/g, " ").replace(/\s+/g, " ").trim();
-  if (!name || /^(dark|light|透明|clear)$/i.test(name)) {
+  if (!name || /^(dark|light|透明|clear|クリア|glass)$/i.test(name)) {
     await notice("その名前は使えません", "空・dark・light・透明 以外の名前にしてください。");
     return null;
   }

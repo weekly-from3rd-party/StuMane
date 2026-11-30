@@ -25,7 +25,7 @@ const HAB = {
 };
 
 const CASES = {
-  'countdown-widget.js': [['通常', {}], ['年', { param: '年' }], ['絞り込み・該当なし', { param: 'ないもの' }], ['大晦日', { now: new FDate(2026, 11, 31, 23, 50) }],
+  'countdown-widget.js': [['通常', {}], ['クリア', { param: 'クリア' }], ['年', { param: '年' }], ['絞り込み・該当なし', { param: 'ないもの' }], ['大晦日', { now: new FDate(2026, 11, 31, 23, 50) }],
                           ['透明未設定', { param: '透明' }]],
   'todo-widget.js': [['通常', { reminders: REM.A }], ['過多', { reminders: REM.MANY }], ['長文', { reminders: REM.LONG }], ['完了', { reminders: REM.DONE }],
                      ['空', { reminders: [] }], ['権限なし', { remFail: true }], ['透明未設定', { reminders: REM.A, param: '透明' }]],
@@ -78,6 +78,8 @@ const CASES = {
   r = await run({ file: 'countdown-widget.js', family: 'large', now: T(0, 10, 30) });
   t = dump(r.w);
   check('COUNTDOWN 大：おまかせは近い順＋今年', bandsOf(r.w).length === 4 && t.includes('"YEAR"'), String(bandsOf(r.w).length));
+  t = dump((await run({ file: 'countdown-widget.js', family: 'medium', now: T(0, 10, 30), param: 'クリア' })).w);
+  check('COUNTDOWN クリア：強調は縦の棒・罫線は濃く 1.5pt・文字は 1 段太く', t.includes('#ff3b30') && !t.includes('●RED') && /H 0x1\.5/.test(t) && !t.includes('regularMono'), t.slice(0, 400));
   // ▶ →「表示する内容を選ぶ」（メニュー 1 番目）→ サイズ → タップで ✓
   {
     const C = 'countdown-widget.js';
