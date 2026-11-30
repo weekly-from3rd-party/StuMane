@@ -36,7 +36,7 @@ class SFSymbol { static named(n) { if (typeof n !== 'string' || !n) throw new Ty
 SF_WEIGHTS.forEach(w => { SFSymbol.prototype['apply' + w + 'Weight'] = function () {}; });
 class WidgetStack {
   constructor() { this.kind = 'stack'; this.dir = 'h'; this.children = []; }
-  layoutHorizontally() { this.dir = 'h'; } layoutVertically() { this.dir = 'v'; } topAlignContent() {} centerAlignContent() {}
+  layoutHorizontally() { this.dir = 'h'; } layoutVertically() { this.dir = 'v'; } topAlignContent() {} centerAlignContent() {} bottomAlignContent() {}
   setPadding(...a) { if (a.length !== 4 || !a.every(num)) throw new TypeError('setPadding'); this.padding = a; }
   addText(t) { const x = new WidgetText(t); this.children.push(x); return x; }
   addImage(i) { const x = new WidgetImage(i); this.children.push(x); return x; }

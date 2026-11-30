@@ -61,9 +61,13 @@ const CASES = {
   // ---------- COUNTDOWN ----------
   let r = await run({ file: 'countdown-widget.js', family: 'medium', now: T(0, 10, 30) });
   let t = dump(r.w);
-  check('COUNTDOWN 今年の残り（10/05 → あと 87 日・76%）', t.includes('"76%"') && (await run({ file: 'countdown-widget.js', family: 'accessoryInline', now: T(0, 10, 30), param: 'ないもの' })).w.children[0].text === '2026年 あと 87日');
-  check('COUNTDOWN 近い順・最も近い 1 件だけ赤', /"D-80".*#ff3b30/.test(t) && !/"D-112".*#ff3b30/.test(t) && t.indexOf('冬休み') < t.indexOf('期末試験'));
-  check('COUNTDOWN 毎年の日付（03-14 → 来年 3/14 で D-160）', t.includes('"D-160"') && t.includes('"03.14"'));
+  const bandsOf = w => w.children.filter(c => c.url);
+  check('COUNTDOWN 今年の残り（10/05 → あと 87 日）', (await run({ file: 'countdown-widget.js', family: 'accessoryInline', now: T(0, 10, 30), param: 'ないもの' })).w.children[0].text === '2026年 あと 87日');
+  check('COUNTDOWN 中：おまかせは近い順 3 件＋今年を等分の帯に（間に罫線）', bandsOf(r.w).length === 4 && t.indexOf('冬休み') < t.indexOf('期末試験') && t.indexOf('誕生日') < t.indexOf('"YEAR"')
+    && r.w.children.filter(c => !c.url && c.backgroundColor).length === 3, t.slice(0, 300));
+  check('COUNTDOWN 最も近い 1 件だけ赤', (t.match(/●RED/g) || []).length === 1 && t.indexOf('●RED') < t.indexOf('冬休み'));
+  t = dump((await run({ file: 'countdown-widget.js', family: 'accessoryRectangular', now: T(0, 10, 30) })).w) + dump(r.w);
+  check('COUNTDOWN 毎年の日付（03-14 → 来年 3/14 で D-160）', t.includes('"D-160"') && t.includes('"03.14 SUN"'));
   r = await run({ file: 'countdown-widget.js', family: 'small', now: new FDate(2026, 11, 24, 9) });
   t = dump(r.w);
   check('COUNTDOWN 当日は TODAY / D-DAY', t.includes('"TODAY"') && t.includes('"D-DAY"'));
@@ -73,7 +77,31 @@ const CASES = {
   check('COUNTDOWN Parameter で名前を絞り込み', r.w.children[0].text === '期末試験まで あと112日', r.w.children[0].text);
   r = await run({ file: 'countdown-widget.js', family: 'large', now: T(0, 10, 30) });
   t = dump(r.w);
-  check('COUNTDOWN 大：今月・今週・今日の残り', t.includes('"あと 26日"') && t.includes('"あと 6日"') && t.includes('"あと 13時間"'));
+  check('COUNTDOWN 大：おまかせは近い順＋今年', bandsOf(r.w).length === 4 && t.includes('"YEAR"'), String(bandsOf(r.w).length));
+  // ▶ →「表示する内容を選ぶ」（メニュー 1 番目）→ サイズ → タップで ✓
+  {
+    const C = 'countdown-widget.js';
+    reset();
+    // 大（サイズ 2）：残り時間の 今月(1)・今週(2)・今日(3)、カウントダウンの 期末試験(5) → 保存(7)
+    r = await run({ file: C, app: true, now: T(0, 10, 30), sheets: [1, 2, 1, 2, 3, 5, 7] });
+    r = await run({ file: C, family: 'large', now: T(0, 10, 30) });
+    t = dump(r.w);
+    const lb = bandsOf(r.w);
+    check('COUNTDOWN 選ぶ：大は選んだ順に選んだものだけ', lb.length === 4 && t.indexOf('"MONTH"') < t.indexOf('"WEEK"') && t.indexOf('"WEEK"') < t.indexOf('"TODAY"') && t.includes('期末試験') && !t.includes('冬休み') && !t.includes('"YEAR"'), t.slice(0, 200));
+    check('COUNTDOWN 選ぶ：今日は時間で（13 H LEFT）・赤は出ている中で近いもの', t.includes('"H LEFT"') && (t.match(/●RED/g) || []).length === 1);
+    check('COUNTDOWN 選ぶ：帯のタップ先（残り時間→今日・カウントダウン→その日）', lb[0].url === 'calshow:' + Math.floor(T(0, 10, 30).getTime() / 1000 - 978307200) && lb[3].url === 'calshow:' + Math.floor(new FDate(2027, 0, 25).getTime() / 1000 - 978307200));
+    check('COUNTDOWN 選ぶ：ほかのサイズはおまかせのまま', bandsOf((await run({ file: C, family: 'medium', now: T(0, 10, 30) })).w).length === 4);
+    // 中（サイズ 1）：5 件目は断る
+    r = await run({ file: C, app: true, now: T(0, 10, 30), sheets: [1, 1, 0, 1, 2, 3, 4, 7], alerts: [0] });
+    check('COUNTDOWN 選ぶ：中は最大 4 件', r.log.some(l => l.includes('最大 4 件')) && JSON.parse(FILES.get('/icloud/countdown/show-medium.json')).length === 4);
+    // 小：1 件だけ大きく
+    await run({ file: C, app: true, now: T(0, 10, 30), sheets: [1, 0, 5, 7] });
+    t = dump((await run({ file: C, family: 'small', now: T(0, 10, 30) })).w);
+    check('COUNTDOWN 選ぶ：小は選んだ 1 件を大きく', t.includes('"期末試験"') && !t.includes('冬休み'));
+    await run({ file: C, app: true, now: T(0, 10, 30), sheets: [1, 2, 8] });
+    check('COUNTDOWN 選ぶ：選択を外すとおまかせに戻る', dump((await run({ file: C, family: 'large', now: T(0, 10, 30) })).w).includes('冬休み'));
+    reset();
+  }
   // ▶ →「カウントダウンを編集」：カレンダー・リマインダーを一覧からタップで選ぶ／自分で入れる（コードを触らない）
   {
     const C = 'countdown-widget.js';
@@ -83,7 +111,7 @@ const CASES = {
     const tap = (tb, text) => { const r = tb.find(text); return r.onSelect(tb.rows.indexOf(r)); };
     const btn = (tb, text, b) => tb.find(text).cells.find(c => c.type === 'button' && c.title === b).onTap();
     const ed = (ui, o = {}) => run({ file: C, app: true, now: T(0, 10, 30), events: o.events || EVS, reminders: o.rems || RS, sheets: [0].concat(o.sheets || []), texts: o.texts, ui });
-    const large = async (o = {}) => dump((await run({ file: C, family: 'large', now: T(0, 10, 30), events: o.events || EVS, reminders: o.rems || RS })).w);
+    const large = async (o = {}) => dump((await run({ file: C, family: 'large', now: T(0, 10, 30), events: o.events || EVS, reminders: o.rems || RS })).w) + dump((await run({ file: C, family: 'accessoryRectangular', now: T(0, 10, 30), events: o.events || EVS, reminders: o.rems || RS })).w);
     reset();
     let seen = [];
     await ed([async tb => { seen = tb.lines(); }]);
@@ -109,17 +137,17 @@ const CASES = {
   const C = 'countdown-widget.js';
   const rem = (title, d, extra = {}) => Object.assign({ title, dueDate: T(d, 9), dueDateIncludesTime: false, isCompleted: false, priority: 0, calendar: { title: 'リマインダー' } }, extra);
   const REMS = [rem('レポート提出', 3, { priority: 1 }), rem('英検', 20, { calendar: { title: 'カウントダウン' } }), rem('ライブ', 40), rem('期限なし', 0, { dueDate: null }), rem('ふつうの用事', 5)];
-  const cdTexts = async () => dump((await run({ file: C, family: 'large', now: T(0, 10, 30), reminders: REMS })).w);
+  const cdTexts = async () => dump((await run({ file: C, family: 'large', now: T(0, 10, 30), reminders: REMS })).w) + dump((await run({ file: C, family: 'accessoryRectangular', now: T(0, 10, 30), reminders: REMS })).w);
   reset();
   check('COUNTDOWN リマインダー：初期はどれも読まない', !(await cdTexts()).includes('レポート提出'));
-  await run({ file: C, app: true, now: T(0, 10, 30), reminders: REMS, sheets: [5, 0, 1, 3], texts: ['カウントダウン'] });
+  await run({ file: C, app: true, now: T(0, 10, 30), reminders: REMS, sheets: [6, 0, 1, 3], texts: ['カウントダウン'] });
   let ct = await cdTexts();
   check('COUNTDOWN リマインダー：優先度「高」とリストを選ぶと出る（期限の日まで）', ct.includes('"レポート提出"') && ct.includes('"英検"') && ct.includes('"D-3"') && !ct.includes('ライブ') && !ct.includes('ふつうの用事'), JSON.stringify(FILES.get('/icloud/countdown/settings.json')));
   r = await run({ file: C, now: T(0, 10, 30), shortcut: ['ライブ', '期限なし'] });
   check('COUNTDOWN フラグ：ショートカットから名前を受け取って保存', r.log.includes('output ' + JSON.stringify('フラグ付き 2 件を保存しました')), r.log.join(' | '));
   ct = await cdTexts();
   check('COUNTDOWN フラグ：オフのうちは出さない', !ct.includes('"ライブ"'));
-  await run({ file: C, app: true, now: T(0, 10, 30), reminders: REMS, sheets: [5, 0, 2, 3] });
+  await run({ file: C, app: true, now: T(0, 10, 30), reminders: REMS, sheets: [6, 0, 2, 3] });
   ct = await cdTexts();
   check('COUNTDOWN フラグ：オンにすると出る（優先度はオフに戻した）', ct.includes('"ライブ"') && ct.includes('"英検"') && !ct.includes('"レポート提出"') && !ct.includes('期限なし'));
   reset();
@@ -495,7 +523,7 @@ const CASES = {
   r = await run({ file: 'todo-widget.js', family: 'medium', now: T(0, 10, 30), reminders: REM.A.slice(0, 2).concat(REM.A.slice(5)) });
   check('TODO 中：明日の区切りと行はカレンダーの明日', urls(r.w).length >= 2 && urls(r.w).every(x => x === cal1), urls(r.w).join(' '));
   r = await run({ file: 'countdown-widget.js', family: 'large', now: T(0, 10, 30) });
-  check('COUNTDOWN 大：残り時間の欄はカレンダーの今日', urls(r.w)[0] === 'calshow:' + Math.floor(T(0, 10, 30).getTime() / 1000 - 978307200));
+  check('COUNTDOWN 大：今年の帯はカレンダーの今日', urls(r.w).includes('calshow:' + Math.floor(T(0, 10, 30).getTime() / 1000 - 978307200)), urls(r.w).join(' '));
 
   console.log(fail ? `\n${fail} 件失敗` : '\n全ケース OK');
   process.exitCode = fail ? 1 : 0;

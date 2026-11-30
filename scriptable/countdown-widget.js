@@ -31,6 +31,11 @@
      透明         … 背景を透明に（設定方法は TODAY / TOMORROW と同じ）
      例）透明,期末試験
 
+   表示する内容（サイズごと）
+     ▶ →「表示する内容を選ぶ」→ サイズ → カウントダウン・残り時間（今年・今月・今週・今日）を
+     タップで ✓（選んだ順に上から。小 1・中 4・大 6・特大 12 件まで）→「保存して閉じる」。
+     選んだ数で縦に等分して並べます（少ないほど大きく表示）。選ばなければ近い順＋今年の残り。
+
    アプリ内で ▶ 実行すると、サイズを選んでプレビューできます。
    ============================================================ */
 
@@ -75,22 +80,6 @@ const P = PALETTES[THEME] || PALETTES.light;
 
 const WEEK = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
-// カウントダウン 1 件＝1 行：「● D-12  名前  01.25」
-const ROWSTYLE = {
-  medium: { mark: 6, gap: 5, dW: 40, dSize: 11.5, titleSize: 13,   dateSize: 11,   weekday: false },
-  large:  { mark: 6, gap: 6, dW: 46, dSize: 12,   titleSize: 14.5, dateSize: 11.5, weekday: true  },
-};
-// 残り時間 1 行：「YEAR  ●●●●○○  あと 87日」
-const BARSTYLE = {
-  medium: { labelW: 44, labelSize: 10,   dots: 10, pitch: 8, textSize: 11 },
-  large:  { labelW: 52, labelSize: 10.5, dots: 20, pitch: 7, textSize: 11.5 },
-};
-const GAP = 5;        // 行と行の間
-const BAR_GAP = 6;    // 残り時間の行の間
-const NOTE_H = 16;    // 「+N件」などの 1 行
-const SEP_H = 14;     // 中サイズの「COUNTDOWN」見出し
-const SEC_H = 27;     // 大サイズの見出し（ラベル＋罫線）
-const SEC_GAP = 10;   // 大サイズの欄の間
 const ROOMY = (() => {
   try {
     const z = Device.screenSize();
@@ -153,219 +142,244 @@ async function makeWidget(family) {
 // ---------- 小：いちばん近いカウントダウン（なければ今年の残り） ----------
 function buildSmall(w, D) {
   w.setPadding(13, 14, 12, 14);
-  const it = MODE ? null : D.items[0];
-  if (!it) return smallPeriod(w, D, period(D, MODE || "YEAR"));
-
+  const e = MODE ? { k: "p", p: period(D, MODE) } : showEntries(D, "small")[0];
+  if (!e) return;
+  if (e.k === "p") return smallPeriod(w, D, e.p);
+  const it = e.it;
+  w.url = calshow(it.date);
   const top = hstack(w);
   top.centerAlignContent();
-  addText(top, it.days ? "NEXT" : "TODAY", mono(10.5, "semibold"), P.accent);
+  addText(top, it.days ? "NEXT" : "TODAY", mono(11, "semibold"), P.accent);
   top.addSpacer();
-  addText(top, md(it.date) + " " + WEEK[it.date.getDay()], mono(10.5), P.dim);
-
-  w.addSpacer(6);
-  const big = hstack(w);
-  big.centerAlignContent();
-  addDots(big, String(it.days), 24, P.ink);
-  big.addSpacer(6);
-  addText(big, unit(it.days), mono(10.5, "semibold"), P.dim);
-  big.addSpacer();
-
-  w.addSpacer(5);
-  const tl = hstack(w);
-  const title = addText(tl, it.title, sys(14, "semibold"), P.ink);
-  title.lineLimit = 2;
-  title.minimumScaleFactor = 0.8;
-  tl.addSpacer();
+  addText(top, md(it.date) + " " + WEEK[it.date.getDay()], mono(11), P.dim);
 
   w.addSpacer();
-  addRule(w);
-  w.addSpacer(5);
-  const y = period(D, "YEAR");
-  const bt = hstack(w);
-  bt.centerAlignContent();
-  addText(bt, String(D.now.getFullYear()), mono(9, "semibold"), P.dim);
-  bt.addSpacer();
-  addText(bt, leftText(y), mono(11, "semibold"), P.ink);
+  const big = hstack(w);
+  big.bottomAlignContent();
+  addDots(big, String(it.days), 38, it.hl ? P.accent : P.ink);
+  big.addSpacer(6);
+  addText(big, unit(it.days), mono(12, "semibold"), P.dim);
+  big.addSpacer();
+  w.addSpacer();
+
+  const tl = hstack(w);
+  const title = addText(tl, it.title, sys(16, "semibold"), P.ink);
+  title.lineLimit = 2;
+  title.minimumScaleFactor = 0.75;
+  tl.addSpacer();
 }
 
-// 小：今年・今月・今週の残り
+// 小：今年・今月・今週・今日の残り
 function smallPeriod(w, D, p) {
+  w.url = calshow(D.now);
   const top = hstack(w);
   top.centerAlignContent();
-  addText(top, p.label, mono(10.5, "semibold"), P.ink);
+  addText(top, p.label, mono(11, "semibold"), P.ink);
   top.addSpacer();
-  addText(top, p.label === "YEAR" ? String(D.now.getFullYear()) : md(D.now) + " " + WEEK[D.now.getDay()], mono(10.5), P.dim);
+  addText(top, p.label === "YEAR" ? String(D.now.getFullYear()) : md(D.now) + " " + WEEK[D.now.getDay()], mono(11), P.dim);
 
-  w.addSpacer(6);
+  w.addSpacer();
   const big = hstack(w);
-  big.centerAlignContent();
-  addDots(big, String(p.left), 24, P.ink);
+  big.bottomAlignContent();
+  const v = leftValue(p);
+  addDots(big, v.n, 34, P.ink);
   big.addSpacer(6);
-  const u = vstack(big);
-  addText(u, p.left === 1 ? "DAY" : "DAYS", mono(10.5, "semibold"), P.dim);
-  addText(u, "LEFT", mono(10.5), P.dim);
+  addText(big, (v.unit || (p.left === 1 ? "DAY" : "DAYS")) + " LEFT", mono(11, "semibold"), P.dim);
   big.addSpacer();
+  w.addSpacer();
 
-  w.addSpacer(8);
   leftLine(w, r => addDotRow(r, bar(p.ratio, 12), 9.5));
   w.addSpacer(5);
   leftLine(w, r => addText(r, pct(p.ratio), mono(12.5, "semibold"), P.ink));
+}
 
-  w.addSpacer();
-  addRule(w);
-  w.addSpacer(5);
-  const bt = hstack(w);
-  bt.centerAlignContent();
-  const others = D.periods.filter(q => q.label !== p.label && q.label !== "TODAY");
-  others.forEach((q, i) => {
-    if (i) bt.addSpacer();
-    addStat(bt, q.label, q.left);
+// ---------- 中：選んだ項目（最大 4）を縦に等分した帯 ----------
+function buildMedium(w, D) {
+  w.setPadding(4, 13, 4, 13);
+  addBands(w, D, showEntries(D, "medium"), ROOMY ? 147 : 140);
+}
+
+// ---------- 大：日付の見出し＋選んだ項目（最大 6）を等分 ----------
+function buildLarge(w, D) {
+  w.setPadding(14, 16, 6, 16);
+  dateHeader(w, D, 26);
+  w.addSpacer(4);
+  addBands(w, D, showEntries(D, "large"), (ROOMY ? 280 : 255) - 30);
+}
+
+// ---------- 特大（iPad）：日付の見出し＋選んだ項目（最大 12）を 2 列に ----------
+function buildExtraLarge(w, D) {
+  w.setPadding(16, 18, 8, 18);
+  dateHeader(w, D, 24);
+  w.addSpacer(4);
+  const list = showEntries(D, "extraLarge");
+  const half = Math.ceil(list.length / 2);
+  const main = hstack(w);
+  main.spacing = 14;
+  [list.slice(0, half), list.slice(half)].forEach((part, i) => {
+    if (i) {
+      const rule = vstack(main);
+      rule.size = new Size(1, 0);
+      rule.backgroundColor = P.rule;
+      rule.addSpacer();
+    }
+    addBands(vstack(main), D, part, 262 - 30, half);
   });
 }
 
-function addStat(parent, label, n) {
-  addText(parent, label, mono(9, "semibold"), P.dim);
-  parent.addSpacer(5);
-  addText(parent, pad2(n), mono(12.5, "semibold"), P.ink);
-}
-
-// ---------- 中：左に今年の残り、右にカウントダウン ----------
-function buildMedium(w, D) {
-  w.setPadding(12, 13, 11, 13);
-  const budget = ROOMY ? 130 : 122;
-  const main = hstack(w);
-  main.topAlignContent();
-  main.spacing = 10;
-
-  const y = period(D, "YEAR");
-  const dc = vstack(main);
-  dc.size = new Size(64, 0);
-  dc.url = calshow(D.now);              // 今年の残り → カレンダーの今日
-  leftLine(dc, r => addText(r, String(D.now.getFullYear()), mono(10, "semibold"), P.ink));
-  dc.addSpacer(4);
-  leftLine(dc, r => addDots(r, String(y.left), 24, P.ink));
-  dc.addSpacer(4);
-  leftLine(dc, r => addText(r, "DAYS LEFT", mono(10), P.dim));
-  dc.addSpacer();
-  leftLine(dc, r => addDotRow(r, bar(y.ratio, 8), 8));
-  dc.addSpacer(4);
-  leftLine(dc, r => addText(r, pct(y.ratio), mono(10, "medium"), P.faint));
-
-  const rule = vstack(main);
-  rule.size = new Size(1, 0);
-  rule.backgroundColor = P.rule;
-  rule.addSpacer();
-
-  const col = vstack(main);
-  col.spacing = GAP;
-  if (!D.items.length) {
-    // カウントダウンがなければ今月・今週・今日の残り
-    const box = vstack(col);
-    box.spacing = BAR_GAP;
-    D.periods.slice(1).forEach(p => addBarRow(box, p, BARSTYLE.medium));
-    return;
-  }
-  const s = ROWSTYLE.medium;
-  const hd = hstack(col);
-  hd.centerAlignContent();
-  addText(hd, "COUNTDOWN", mono(10, "semibold"), P.dim);
-  hd.addSpacer();
-  addText(hd, D.items.length + "件", mono(10), P.faint);
-  const t = fitList(D.items, budget - SEP_H - GAP, s);
-  t.shown.forEach(it => addCountRow(col, it, s));
-  if (t.more) addNote(col, "+" + t.more + "件", s.mark + s.gap, mono(10, "medium"), P.faint);
-}
-
-// ---------- 大：残り時間 → カウントダウン ----------
-function buildLarge(w, D) {
-  w.setPadding(16, 16, 14, 16);
-  const n = D.now;
+function dateHeader(w, D, size) {
   const h = hstack(w);
   h.centerAlignContent();
-  addDots(h, md(n), 26, P.ink);
+  addDots(h, md(D.now), size, P.ink);
   h.addSpacer(10);
-  addText(h, WEEK[n.getDay()], mono(11, "semibold"), P.ink);
-  h.addSpacer();
-  addText(h, "UPD " + hm(n), mono(9), P.faint);
-  w.addSpacer(10);
-
-  const budget = ROOMY ? 280 : 255;
-  const used = addPeriodSection(w, D, BARSTYLE.large);
-  w.addSpacer(SEC_GAP);
-  addCountSection(w, D, budget - used - SEC_GAP, ROWSTYLE.large);
-  w.addSpacer();
-}
-
-// ---------- 特大（iPad）：残り時間｜カウントダウン ----------
-function buildExtraLarge(w, D) {
-  w.setPadding(18, 18, 16, 18);
-  const main = hstack(w);
-  main.topAlignContent();
-  main.spacing = 14;
-
-  const left = vstack(main);
-  const h = hstack(left);
-  h.centerAlignContent();
-  addDots(h, md(D.now), 24, P.ink);
-  h.addSpacer(8);
   addText(h, WEEK[D.now.getDay()], mono(11, "semibold"), P.ink);
   h.addSpacer();
-  left.addSpacer(12);
-  addPeriodSection(left, D, BARSTYLE.large);
-  left.addSpacer();
-
-  const rule = vstack(main);
-  rule.size = new Size(1, 0);
-  rule.backgroundColor = P.rule;
-  rule.addSpacer();
-
-  const right = vstack(main);
-  const it = D.items[0];
-  const rh = hstack(right);
-  rh.centerAlignContent();
-  addDots(rh, it ? String(it.days) : "-", 24, it ? P.ink : P.faint);
-  rh.addSpacer(8);
-  addText(rh, it ? unit(it.days) : "COUNTDOWN", mono(11, "semibold"), P.dim);
-  rh.addSpacer();
-  right.addSpacer(12);
-  addCountSection(right, D, 262, ROWSTYLE.large);
-  right.addSpacer();
+  addText(h, "UPD " + hm(D.now), mono(9), P.faint);
 }
 
-// 見出し「REMAINING」＋残り時間 4 行。使った高さを返す
-function addPeriodSection(parent, D, b) {
-  const sec = vstack(parent);
-  sec.url = calshow(D.now);             // 残り時間の欄 → カレンダーの今日
-  sectionHead(sec, "REMAINING", "");
-  const box = vstack(sec);
-  box.spacing = BAR_GAP;
-  D.periods.forEach(p => addBarRow(box, p, b));
-  return SEC_H + D.periods.length * barRowHeight(b) + (D.periods.length - 1) * BAR_GAP;
-}
-
-function addCountSection(parent, D, budget, s) {
-  const sec = vstack(parent);
-  sectionHead(sec, "COUNTDOWN", D.items.length ? D.items.length + "件" : "");
-  const box = vstack(sec);
-  box.spacing = GAP;
-  if (!D.items.length) {
-    addNote(box, "カウントダウンはありません", s.mark + s.gap, sys(12), P.dim);
+// 項目ごとの帯（上下に伸びるスペーサーで等分・帯の間に罫線）。少ないほど数字と文字が大きい。
+// slots があれば足りない分を空の帯で埋める（特大の 2 列の高さを揃える）
+function addBands(parent, D, list, inner, slots) {
+  const n = Math.max(list.length, slots || 0, 1);
+  if (!list.length) {
+    parent.addSpacer();
+    addNote(parent, "カウントダウンはありません（▶ →「カウントダウンを編集」）", 0, sys(12), P.dim);
+    parent.addSpacer();
     return;
   }
-  const t = fitList(D.items, budget - SEC_H, s);
-  t.shown.forEach(it => addCountRow(box, it, s));
-  if (t.more) addNote(box, "+" + t.more + "件", s.mark + s.gap, mono(10.5, "medium"), P.faint);
+  const h = inner / n;
+  const z = {
+    dots: clamp(h * 0.42, 12, 28),
+    title: clamp(h * 0.28, 13, 17),
+    label: clamp(h * 0.19, 10, 12),
+    pitch: clamp(h * 0.2, 8, 10),
+  };
+  for (let i = 0; i < n; i++) {
+    if (i) addRule(parent);
+    const band = vstack(parent);
+    band.addSpacer();
+    const e = list[i];
+    if (e) {
+      const row = hstack(band);
+      row.centerAlignContent();
+      row.spacing = 8;
+      if (e.k === "cd") countBand(row, e.it, z);
+      else periodBand(row, e.p, z);
+      band.url = calshow(e.k === "cd" ? e.it.date : D.now);
+    }
+    band.addSpacer();
+  }
 }
 
-function sectionHead(sec, label, right) {
-  const hd = hstack(sec);
-  hd.centerAlignContent();
-  addText(hd, label, mono(10.5, "semibold"), P.dim);
-  hd.addSpacer();
-  if (right) addText(hd, right, mono(10.5), P.faint);
-  sec.addSpacer(5);
-  addRule(sec);
-  sec.addSpacer(7);
+// カウントダウンの帯：「● 12 DAYS  英検 2級  12.12 SAT」（いちばん近い 1 件だけ赤）
+function countBand(row, it, z) {
+  const mark = row.addStack();
+  mark.size = new Size(6, 6);
+  mark.cornerRadius = 3;
+  mark.backgroundColor = it.hl ? P.accent : Color.clear();
+  const num = hstack(row);
+  num.bottomAlignContent();
+  num.size = new Size(z.dots / 7 * 17 + 6 + z.label * 0.62 * 5, 0);
+  if (it.days) {
+    addDots(num, String(it.days), z.dots, it.hl ? P.accent : P.ink);
+    num.addSpacer(4);
+    addText(num, unit(it.days), mono(z.label, "semibold"), P.dim);
+  } else {
+    addText(num, "TODAY", mono(z.title, "semibold"), P.accent);
+  }
+  num.addSpacer();
+  const t = addText(row, it.title, sys(z.title, "medium"), P.ink);
+  t.lineLimit = 1;
+  t.minimumScaleFactor = 0.75;
+  row.addSpacer();
+  addText(row, md(it.date) + " " + WEEK[it.date.getDay()], mono(z.label), P.dim);
+}
+
+// 残り時間の帯：「YEAR ●●●●○ 31 LEFT」（今日は時間か分）
+function periodBand(row, p, z) {
+  fixedText(row, p.label, mono(z.label, "semibold"), P.dim, z.label * 0.62 * 5 + 2);
+  addDotRow(row, bar(p.ratio, 10), z.pitch);
+  row.addSpacer();
+  const v = leftValue(p);
+  const val = hstack(row);
+  val.bottomAlignContent();
+  addDots(val, v.n, z.dots * 0.8, P.ink);
+  val.addSpacer(4);
+  addText(val, v.unit ? v.unit + " LEFT" : "LEFT", mono(z.label, "semibold"), P.dim);
+}
+
+// 残りをドット数字にする値：日（単位なし）／今日は H か M
+function leftValue(p) {
+  if (p.label !== "TODAY") return { n: String(p.left), unit: "" };
+  return p.minutes >= 60 ? { n: String(Math.floor(p.minutes / 60)), unit: "H" } : { n: String(p.minutes), unit: "M" };
+}
+
+function clamp(v, lo, hi) { return Math.round(Math.max(lo, Math.min(hi, v)) * 2) / 2; }
+
+// ---------- 表示する内容（▶ →「表示する内容を選ぶ」。iCloud の countdown/show-<サイズ>.json） ----------
+// 値は "cd:名前"（カウントダウン）か "p:YEAR" など（残り時間）。選んだ順に上から
+const SHOW_MAX = { small: 1, medium: 4, large: 6, extraLarge: 12 };
+const SHOW_LABEL = { small: "小", medium: "中", large: "大", extraLarge: "特大" };
+const PERIOD_NAMES = { YEAR: "今年", MONTH: "今月", WEEK: "今週", TODAY: "今日" };
+
+function showEntries(D, family) {
+  const max = SHOW_MAX[family] || 4;
+  let list = [];
+  if (!TITLES.length) {
+    (D.picks[family] || []).forEach(key => {
+      if (key.indexOf("p:") === 0) {
+        const p = D.periods.find(x => x.label === key.slice(2));
+        if (p) list.push({ k: "p", p });
+      } else {
+        const it = D.items.find(x => "cd:" + x.title === key);
+        if (it) list.push({ k: "cd", it });
+      }
+    });
+  }
+  if (!list.length) {
+    // おまかせ：近いカウントダウンから、最後に今年の残り。カウントダウンが無ければ残り時間
+    list = D.items.slice(0, max > 1 ? max - 1 : 1).map(it => ({ k: "cd", it }));
+    if (max > 1 || !list.length) list.push({ k: "p", p: period(D, "YEAR") });
+    if (!D.items.length) list = D.periods.map(p => ({ k: "p", p }));
+  }
+  list = list.slice(0, max);
+  // 赤は出ている中でいちばん近い 1 件
+  const first = list.filter(e => e.k === "cd").sort((a, b) => a.it.days - b.it.days)[0];
+  return list.map(e => e.k === "cd" ? { k: "cd", it: Object.assign({}, e.it, { hl: e === first }) } : e);
+}
+
+async function loadShowPicks() {
+  const out = {};
+  for (const f of Object.keys(SHOW_MAX)) {
+    const v = await readJson("show-" + f + ".json", []);
+    out[f] = Array.isArray(v) ? v.map(String) : [];
+  }
+  return out;
+}
+
+async function showMenu() {
+  const fams = ["small", "medium", "large"].concat(Device.isPad() ? ["extraLarge"] : []);
+  const f = await sheet("どのサイズの表示を選びますか", fams.map(x => SHOW_LABEL[x] + "（最大 " + SHOW_MAX[x] + " 件）"));
+  if (f < 0) return;
+  const family = fams[f], max = SHOW_MAX[family];
+  const D = await loadData();
+  const opts = D.periods.map(p => ({ key: "p:" + p.label, label: "残り時間：" + PERIOD_NAMES[p.label] + "（" + p.label + "）" }))
+    .concat(D.items.filter((it, i, a) => a.findIndex(x => x.title === it.title) === i)
+      .map(it => ({ key: "cd:" + it.title, label: it.title + "（" + md(it.date) + "）" })));
+  let pick = (D.picks[family] || []).filter(k => opts.some(o => o.key === k));
+  for (;;) {
+    const labels = opts.map(o => (pick.includes(o.key) ? "✓ " + (pick.indexOf(o.key) + 1) + "  " : "　 ") + o.label);
+    const k = await sheet(SHOW_LABEL[family] + "サイズに出す内容（最大 " + max + " 件・選んだ順に上から）",
+      labels.concat(["保存して閉じる", "選択を外す（おまかせ：近い順＋今年）"]));
+    if (k < 0) return;
+    if (k === opts.length) break;
+    if (k === opts.length + 1) { pick = []; break; }
+    const key = opts[k].key;
+    if (pick.includes(key)) pick = pick.filter(x => x !== key);
+    else if (pick.length >= max) await notice("最大 " + max + " 件です", "ほかの ✓ を外してから選んでください。");
+    else pick.push(key);
+  }
+  writeJson("show-" + family + ".json", pick);
 }
 
 // ---------- ロック画面：長方形（3 行） ----------
@@ -414,48 +428,6 @@ function buildInline(w, D) {
 // ============================================================
 // 行
 // ============================================================
-// カウントダウン 1 行：「● D-12  名前  01.25」（いちばん近い 1 件だけ赤）
-function addCountRow(parent, it, s) {
-  const row = hstack(parent);
-  row.centerAlignContent();
-  row.spacing = s.gap;
-  row.url = calshow(it.date);
-  const mark = row.addStack();
-  mark.size = new Size(s.mark, s.mark);
-  mark.cornerRadius = s.mark / 2;
-  mark.backgroundColor = it.hl ? P.accent : Color.clear();
-  fixedText(row, it.days ? "D-" + it.days : "TODAY", mono(s.dSize, "semibold"), it.hl ? P.accent : P.ink, s.dW);
-  addText(row, it.title, sys(s.titleSize, "medium"), P.ink);
-  row.addSpacer();
-  addText(row, md(it.date) + (s.weekday ? " " + WEEK[it.date.getDay()] : ""), mono(s.dateSize), P.dim);
-}
-
-function rowHeight(s) { return Math.max(s.titleSize, s.dSize) * 1.32; }
-
-// 上から順に入るだけ取る。入りきらなければ「+N件」の行も確保する
-function fitList(list, budget, s) {
-  for (let k = list.length; k >= 0; k--) {
-    const more = list.length - k;
-    let h = k * rowHeight(s) + Math.max(0, k - 1) * GAP;
-    if (more) h += (k ? GAP : 0) + NOTE_H;
-    if (h <= budget) return { shown: list.slice(0, k), more, height: h };
-  }
-  return { shown: [], more: list.length, height: NOTE_H };
-}
-
-// 残り時間 1 行：「YEAR  ●●●●○○  あと 87日」
-function addBarRow(parent, p, b) {
-  const row = hstack(parent);
-  row.centerAlignContent();
-  row.spacing = 6;
-  fixedText(row, p.label, mono(b.labelSize, "semibold"), P.dim, b.labelW);
-  addDotRow(row, bar(p.ratio, b.dots), b.pitch);
-  row.addSpacer();
-  addText(row, leftText(p), mono(b.textSize, "medium"), P.ink);
-}
-
-function barRowHeight(b) { return Math.max(b.textSize * 1.32, b.pitch); }
-
 // ============================================================
 // データ
 // ============================================================
@@ -486,7 +458,7 @@ async function loadData() {
   items = items.filter(it => it.days >= 0);
   items.sort((a, b) => (a.days - b.days) || a.title.localeCompare(b.title));
   if (items.length) items[0].hl = true;
-  return { now, today, items, periods: periods(now) };
+  return { now, today, items, periods: periods(now), picks: await loadShowPicks() };
 }
 
 // ---------- リマインダーから読む（2026-10-08 ユーザー依頼：優先度「高」・リスト・フラグを自分で選ぶ） ----------
@@ -1209,7 +1181,7 @@ async function pickPhoto() {
 // アプリ内プレビュー
 // ============================================================
 async function chooseAction() {
-  const opts = [["カウントダウンを編集", "edit"], ["小", "small"], ["中", "medium"], ["大", "large"]];
+  const opts = [["カウントダウンを編集", "edit"], ["表示する内容を選ぶ", "show"], ["小", "small"], ["中", "medium"], ["大", "large"]];
   if (Device.isPad()) opts.push(["特大", "extraLarge"]);
   opts.push(["ロック画面（長方形）", "accessoryRectangular"], ["リマインダーから読む", "reminders"], ["透明背景を設定", "setup-clear"]);
   const i = await sheet("プレビュー・設定", opts.map(o => o[0]));
@@ -1237,6 +1209,8 @@ if (family === "flagged") {
   Script.setShortcutOutput("フラグ付き " + saveFlagged(args.shortcutParameter) + " 件を保存しました");
 } else if (family === "edit") {
   await editItems();
+} else if (family === "show") {
+  await showMenu();
 } else if (family === "reminders") {
   await editReminderSettings();
 } else if (family === "setup-clear") {
