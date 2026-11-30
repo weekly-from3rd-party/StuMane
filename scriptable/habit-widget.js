@@ -1279,30 +1279,35 @@ async function preview(w, family) {
 // ============================================================
 // 実行（ファイルの最後に置くこと）
 // ============================================================
-// ウィジェットのタップ（URL に habit=名前）なら、その習慣の今日を記録する
-const LINK = (args.queryParameters || {}).habit;
-const FROM_SHORTCUT = args.shortcutParameter != null && String(args.shortcutParameter).trim() !== "";
-const family = LINK || FROM_SHORTCUT ? null : config.widgetFamily || (config.runsInApp ? await chooseAction() : "medium");
-if (FROM_SHORTCUT) {
-  await notifyNow(args.shortcutParameter);
-} else if (LINK) {
-  await recordToday(LINK);
-} else if (family === "record") {
-  await recordMenu();
-} else if (family === "fix") {
-  await fixMenu();
-} else if (family === "edit") {
-  await editMenu();
-} else if (family === "pick") {
-  await pickMenu();
-} else if (family === "sync") {
-  await syncInfo();
-} else if (family === "setup-clear") {
-  await setupClear();
-} else if (family) {
-  const widget = await makeWidget(family);
-  if (config.runsInApp) await preview(widget, family);
-  else Script.setWidget(widget);
+// DASHBOARD（特大に複数並べるスクリプト）から読み込まれたときは、描画だけを貸して自分では表示しない
+if (typeof __DASH__ !== "undefined") {
+  __DASH__.makeWidget = makeWidget;
+} else {
+  // ウィジェットのタップ（URL に habit=名前）なら、その習慣の今日を記録する
+  const LINK = (args.queryParameters || {}).habit;
+  const FROM_SHORTCUT = args.shortcutParameter != null && String(args.shortcutParameter).trim() !== "";
+  const family = LINK || FROM_SHORTCUT ? null : config.widgetFamily || (config.runsInApp ? await chooseAction() : "medium");
+  if (FROM_SHORTCUT) {
+    await notifyNow(args.shortcutParameter);
+  } else if (LINK) {
+    await recordToday(LINK);
+  } else if (family === "record") {
+    await recordMenu();
+  } else if (family === "fix") {
+    await fixMenu();
+  } else if (family === "edit") {
+    await editMenu();
+  } else if (family === "pick") {
+    await pickMenu();
+  } else if (family === "sync") {
+    await syncInfo();
+  } else if (family === "setup-clear") {
+    await setupClear();
+  } else if (family) {
+    const widget = await makeWidget(family);
+    if (config.runsInApp) await preview(widget, family);
+    else Script.setWidget(widget);
+  }
+  await syncNotifications();
+  Script.complete();
 }
-await syncNotifications();
-Script.complete();

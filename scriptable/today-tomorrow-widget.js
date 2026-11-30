@@ -1067,22 +1067,27 @@ async function preview(w, family) {
 // ============================================================
 // 実行（ファイルの最後に置くこと）
 // ============================================================
-const family = config.widgetFamily || (config.runsInApp ? await chooseAction() : "medium");
-if (family === "setup-clear") {
-  await setupClear();
-} else if (family === "groups") {
-  await groupMenu();
-} else if (family) {
-  // ▶ のプレビュー：グループがあれば、どれで見るか選ぶ
-  if (config.runsInApp) {
-    const groups = await loadGroups();
-    if (groups.length) {
-      const g = await sheet("どのグループで見ますか", ["すべてのカレンダー"].concat(groups.map(x => x.name)));
-      if (g > 0) PREVIEW_NAMES = [groups[g - 1].name];
+// DASHBOARD（特大に複数並べるスクリプト）から読み込まれたときは、描画だけを貸して自分では表示しない
+if (typeof __DASH__ !== "undefined") {
+  __DASH__.makeWidget = makeWidget;
+} else {
+  const family = config.widgetFamily || (config.runsInApp ? await chooseAction() : "medium");
+  if (family === "setup-clear") {
+    await setupClear();
+  } else if (family === "groups") {
+    await groupMenu();
+  } else if (family) {
+    // ▶ のプレビュー：グループがあれば、どれで見るか選ぶ
+    if (config.runsInApp) {
+      const groups = await loadGroups();
+      if (groups.length) {
+        const g = await sheet("どのグループで見ますか", ["すべてのカレンダー"].concat(groups.map(x => x.name)));
+        if (g > 0) PREVIEW_NAMES = [groups[g - 1].name];
+      }
     }
+    const widget = await makeWidget(family);
+    if (config.runsInApp) await preview(widget, family);
+    else Script.setWidget(widget);
   }
-  const widget = await makeWidget(family);
-  if (config.runsInApp) await preview(widget, family);
-  else Script.setWidget(widget);
+  Script.complete();
 }
-Script.complete();

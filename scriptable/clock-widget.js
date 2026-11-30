@@ -810,12 +810,17 @@ async function preview(w, family) {
 // ============================================================
 // 実行（ファイルの最後に置くこと）
 // ============================================================
-const family = config.widgetFamily || (config.runsInApp ? await chooseAction() : "medium");
-if (family === "setup-clear") {
-  await setupClear();
-} else if (family) {
-  const widget = await makeWidget(family);
-  if (config.runsInApp) await preview(widget, family);
-  else Script.setWidget(widget);
+// DASHBOARD（特大に複数並べるスクリプト）から読み込まれたときは、描画だけを貸して自分では表示しない
+if (typeof __DASH__ !== "undefined") {
+  __DASH__.makeWidget = makeWidget;
+} else {
+  const family = config.widgetFamily || (config.runsInApp ? await chooseAction() : "medium");
+  if (family === "setup-clear") {
+    await setupClear();
+  } else if (family) {
+    const widget = await makeWidget(family);
+    if (config.runsInApp) await preview(widget, family);
+    else Script.setWidget(widget);
+  }
+  Script.complete();
 }
-Script.complete();

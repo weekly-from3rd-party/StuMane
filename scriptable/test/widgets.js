@@ -563,6 +563,44 @@ const CASES = {
   r = await run({ file: 'countdown-widget.js', family: 'large', now: T(0, 10, 30) });
   check('COUNTDOWN 大：今年の帯はカレンダーの今日', urls(r.w).includes('calshow:' + Math.floor(T(0, 10, 30).getTime() / 1000 - 978307200)), urls(r.w).join(' '));
 
+  // ---------- DASHBOARD（特大に複数並べる）----------
+  {
+    const fs = require('fs'), path = require('path');
+    const SRC = { calendar: 'today-tomorrow-widget.js', countdown: 'countdown-widget.js', habit: 'habit-widget.js', todo: 'todo-widget.js', clock: 'clock-widget.js', launcher: 'launcher-widget.js', hourglass: 'hourglass-widget.js' };
+    const install = () => Object.entries(SRC).forEach(([n, f]) => FILES.set('/icloud/' + n + '.js', fs.readFileSync(path.join(__dirname, '..', f), 'utf8')));
+    const Dsh = 'dashboard-widget.js';
+    const slotsOf = w => w.children[0].children.flatMap(c => c.children);
+    // 枠の中身の高さ（見積もり）が枠に収まるか
+    const over = w => slotsOf(w).map(sl => { const inner = sl.children.map(H).reduce((a, b) => a + b, 0) + (sl.padding ? sl.padding[0] + sl.padding[2] : 0); return inner - sl.size.height; });
+    const ev = [{ title: '英語', startDate: T(0, 13), endDate: T(0, 14), isAllDay: false, location: 'B棟', calendar: { title: '大学' } }];
+    reset(); seedHabit(HAB.A); install();
+    r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, reminders: REM.A });
+    let sl = slotsOf(r.w), t = dump(r.w);
+    check('DASHBOARD A：中 × 4（カレンダー・カウントダウン・習慣・TODO が中サイズで並ぶ）', sl.length === 4 && sl.every(x => x.size.height === 169 && x.size.width === 355) && t.includes('"英語"') && t.includes('冬休み') && t.includes('読書') && t.includes('レポート提出') && !r.errs.length, (r.errs[0] || '') + over(r.w).join(','));
+    check('DASHBOARD A：枠に収まる（見積もり）', over(r.w).every(x => x <= 0), over(r.w).join(','));
+    check('DASHBOARD 習慣のタップ先は habit スクリプト', t.includes('scriptName=habit&habit='), '');
+    for (const [k, n] of [['B', 3], ['C', 2], ['D', 3]]) {
+      r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, reminders: REM.A, param: k });
+      check('DASHBOARD ' + k + '：枠 ' + n + ' つ・大は高さ 342・枠に収まる', slotsOf(r.w).length === n && slotsOf(r.w).some(x => x.size.height === 342) && over(r.w).every(x => x <= 0) && !r.errs.length, over(r.w).join(',') + ' ' + (r.errs[0] || ''));
+    }
+    // ▶ →「並べ方を選ぶ」→ C、「枠の中身を選ぶ」→ 右（大）→ 時計（4）＋ Parameter
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [1, 2] });
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [2, 1, 4], texts: ['デリー,東京'] });
+    r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev });
+    t = dump(r.w);
+    check('DASHBOARD ▶ で並べ方と枠の中身（スクリプト・Parameter）を選ぶ', slotsOf(r.w).length === 2 && t.includes('DELHI') && JSON.parse(FILES.get('/icloud/dashboard/layout.json')).layout === 'C', t.slice(0, 200));
+    r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, param: 'A,クリア' });
+    t = dump(r.w);
+    check('DASHBOARD Parameter の A〜D とクリアはすべての枠に渡る', slotsOf(r.w).length === 4 && !t.includes('#ff3b30') && !t.includes('regularMono'));
+    FILES.delete('/icloud/todo.js');
+    r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), param: 'A' });
+    check('DASHBOARD スクリプトが無い枠は案内を出す（ほかの枠はそのまま）', dump(r.w).includes('「todo」というスクリプトが見つかりません') && dump(r.w).includes('冬休み'));
+    FILES.set('/icloud/todo.js', '// 古い TODO\nScript.complete();');
+    r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), param: 'A' });
+    check('DASHBOARD 古いコードの枠は貼り替えの案内', dump(r.w).includes('コードが古いので'));
+    reset();
+  }
+
   console.log(fail ? `\n${fail} 件失敗` : '\n全ケース OK');
   process.exitCode = fail ? 1 : 0;
 })().catch(e => { console.log('THROW', e.stack); process.exitCode = 1; });

@@ -498,26 +498,31 @@ async function chooseAction() {
 // ============================================================
 // 実行（ファイルの最後に置くこと）
 // ============================================================
-if (args.shortcutParameter !== undefined && args.shortcutParameter !== null && !config.runsInWidget) {
-  // ショートカットから呼ばれた：記録して、タイマーに渡す分を返す。
-  // 停止・読めない値のときは何も返さない（ショートカットの「もし」は「値がある」で判定できる）
-  const r = startFrom(args.shortcutParameter, new Date());
-  if (r.minutes > 0) Script.setShortcutOutput(r.minutes);
+// DASHBOARD（特大に複数並べるスクリプト）から読み込まれたときは、描画だけを貸して自分では表示しない
+if (typeof __DASH__ !== "undefined") {
+  __DASH__.makeWidget = makeWidget;
 } else {
-  const family = config.widgetFamily || (config.runsInApp ? await chooseAction() : "accessoryRectangular");
-  if (family === "run") {
-    Safari.open("shortcuts://run-shortcut?name=" + encodeURIComponent(CONFIG.shortcut));
-  } else if (family === "stop") {
-    startFrom("停止", new Date());
-    const a = new Alert();
-    a.title = "砂時計を止めました";
-    a.message = "時計アプリのタイマーは、時計アプリで止めてください。";
-    a.addAction("OK");
-    await a.presentAlert();
-  } else if (family && (!config.runsInApp || await chooseParam())) {
-    const widget = await makeWidget(family, config.runsInApp);
-    if (config.runsInApp) await preview(widget, family);
-    else Script.setWidget(widget);
+  if (args.shortcutParameter !== undefined && args.shortcutParameter !== null && !config.runsInWidget) {
+    // ショートカットから呼ばれた：記録して、タイマーに渡す分を返す。
+    // 停止・読めない値のときは何も返さない（ショートカットの「もし」は「値がある」で判定できる）
+    const r = startFrom(args.shortcutParameter, new Date());
+    if (r.minutes > 0) Script.setShortcutOutput(r.minutes);
+  } else {
+    const family = config.widgetFamily || (config.runsInApp ? await chooseAction() : "accessoryRectangular");
+    if (family === "run") {
+      Safari.open("shortcuts://run-shortcut?name=" + encodeURIComponent(CONFIG.shortcut));
+    } else if (family === "stop") {
+      startFrom("停止", new Date());
+      const a = new Alert();
+      a.title = "砂時計を止めました";
+      a.message = "時計アプリのタイマーは、時計アプリで止めてください。";
+      a.addAction("OK");
+      await a.presentAlert();
+    } else if (family && (!config.runsInApp || await chooseParam())) {
+      const widget = await makeWidget(family, config.runsInApp);
+      if (config.runsInApp) await preview(widget, family);
+      else Script.setWidget(widget);
+    }
   }
+  Script.complete();
 }
-Script.complete();

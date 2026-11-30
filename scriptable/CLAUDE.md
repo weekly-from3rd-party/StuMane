@@ -134,6 +134,14 @@ iPhone と iPad（11 インチ）に置く自作のカレンダーウィジェ�
 - Parameter `だけ`（2026-10-06 ユーザー依頼）：縦長の砂時計 `HG_TALL`（9×21・上下 39 粒）だけを、長方形・小の枠いっぱいに横倒しで描く。寝た姿勢から見ると大きな縦長の砂時計。向きは `左`（既定）／`右`。見え方は `design/hourglass-only-preview.png`
 - ▶ のプレビューには Parameter が渡らない（ユーザーが「横に倒れていない」と混乱した）。▶ → サイズを選ぶ → Parameter（なし／左／右／だけ／だけ,右）を選んでからプレビューする。止まっているときは見本（6 時間のうち 2 時間たった状態）で表示
 
+### DASHBOARD（`dashboard-widget.js`・2026-11-30 ユーザー依頼「特大 1 つに完成品を複数表示」）
+- **読み込み方式**（ユーザー選択。全部入り 1 ファイル案は貼り付けが重く途切れやすいので不採用）。7 本は Scriptable に `calendar`・`countdown`・`habit`・`todo`・`clock`・`launcher`・`hourglass` の名前で保存してある前提（ユーザーのスクショで確認済み）。**「1 ファイル厳守」の例外**：DASHBOARD だけはほかのスクリプトに頼る
+- 仕組み：`scriptPath` が iCloud（無ければ端末）の Scriptable フォルダの `名前.js` を読み、中身を `AsyncFunction("__DASH__", "args", "config", "ListWidget", "URLScheme", src)` で実行。`args`（Parameter）・`config`（widgetFamily＝medium/large）・`ListWidget`（枠のスタックを包んだ `slotWidget`。refreshAfterDate・backgroundImage は受け取って捨てる）・`URLScheme`（タップ先をそのスクリプト名に。HABIT の記録が habit で動く）を差し替える。**7 本とも実行部を `if (typeof __DASH__ !== "undefined") { __DASH__.makeWidget = makeWidget; } else { …今まで… }` で包んだ**（新しい実行の処理は else の中に書く）。`importModule` はトップレベルの await が使えない恐れがあるので使わない。**実機未確認**（Scriptable で AsyncFunction の生成が許されるか）
+- 並べ方 A：中×4（2×2）／B：大1（左）＋中2／C：大2／D：中2＋大1（右）。▶ の「並べ方を選ぶ」でいつでも切り替え（ユーザー選択）。見本 `design/dashboard-layouts.png`。特大 715×342 を間 4pt で分け、列の幅 355・中の高さ 169・大 342。外側は薄い灰色（枠の間）、枠は白・角丸 18
+- ▶ →「枠の中身を選ぶ」→ 枠 → スクリプト → その枠に渡す Parameter。iCloud の `dashboard/layout.json`（`{ layout, slots: { A: [{ w, p }], … } }`、並べ方ごとに覚える）。既定 A：calendar・countdown・habit・todo
+- DASHBOARD の Parameter：`A`〜`D`（そのウィジェットだけ並べ方を変える）、`dark`・`クリア`（すべての枠に渡す）。スクリプトが無い・古い（`__DASH__` を含まない）枠は案内を出し、ほかの枠はそのまま描く
+- テストは `widgets.js` の DASHBOARD 欄：7 本のソースを `/icloud/名前.js` に置いて、並べ方 4 つ・枠に収まるか（見積もり）・▶ の操作・Parameter・無い／古いスクリプトを確かめる
+
 ### タップ領域の分割（2026-10-06・ユーザー承認済み）
 - 小とロック画面は iOS の仕様でウィジェット全体に 1 つの URL しか持てない。中・大・特大はスタックごとに `url` を持てる
 - TODO：明日の区切り・行・欄 → `calshow:` の明日（今日はリマインダー）。COUNTDOWN：今年の残り・REMAINING 欄 → `calshow:` の今日（カウントダウンの行はその日）
@@ -199,6 +207,7 @@ clock-widget.js               時計・世界時計
 launcher-widget.js            アプリランチャー
 tilt-clock-widget.js          90 度回した時計（ロック画面用・30 分刻み）
 hourglass-widget.js           iOS タイマーと連動する砂時計
+dashboard-widget.js           特大 1 つにほかの 7 本を並べる（読み込み方式）
 HOURGLASS.md                  砂時計のショートカットの作り方（ユーザー向け）
 HABIT-NOTIFY.md               HABIT の通知の設定とオートメーションの作り方（ユーザー向け）
 COUNTDOWN.md                  カウントダウンの編集・リマインダーを出す設定・フラグ用ショートカット（ユーザー向け）

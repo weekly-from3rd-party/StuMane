@@ -1594,20 +1594,25 @@ async function preview(w, family) {
 // ============================================================
 // 実行（ファイルの最後に置くこと）
 // ============================================================
-// 小サイズのタップ（URL に launch=menu&set=セット名）なら一覧を出す
-const QUERY = args.queryParameters || {};
-const MENU = QUERY.launch === "menu";
-const family = MENU ? "menu" : config.widgetFamily || (config.runsInApp ? await chooseAction() : "medium");
-if (family === "menu") {
-  await appMenu(MENU ? QUERY.set || "" : await previewSetName());
-} else if (family === "edit") {
-  await editMenu();
-} else if (family === "setup-clear") {
-  await setupClear();
-} else if (family) {
-  // ▶ のプレビューには Parameter が渡らないので、セットが複数あれば選ぶ
-  const widget = await makeWidget(family, config.runsInApp ? await previewSetName() : SET_NAME);
-  if (config.runsInApp) await preview(widget, family);
-  else Script.setWidget(widget);
+// DASHBOARD（特大に複数並べるスクリプト）から読み込まれたときは、描画だけを貸して自分では表示しない
+if (typeof __DASH__ !== "undefined") {
+  __DASH__.makeWidget = makeWidget;
+} else {
+  // 小サイズのタップ（URL に launch=menu&set=セット名）なら一覧を出す
+  const QUERY = args.queryParameters || {};
+  const MENU = QUERY.launch === "menu";
+  const family = MENU ? "menu" : config.widgetFamily || (config.runsInApp ? await chooseAction() : "medium");
+  if (family === "menu") {
+    await appMenu(MENU ? QUERY.set || "" : await previewSetName());
+  } else if (family === "edit") {
+    await editMenu();
+  } else if (family === "setup-clear") {
+    await setupClear();
+  } else if (family) {
+    // ▶ のプレビューには Parameter が渡らないので、セットが複数あれば選ぶ
+    const widget = await makeWidget(family, config.runsInApp ? await previewSetName() : SET_NAME);
+    if (config.runsInApp) await preview(widget, family);
+    else Script.setWidget(widget);
+  }
+  Script.complete();
 }
-Script.complete();
