@@ -22,6 +22,10 @@
      枠ごとにスクリプトと、そのスクリプトに渡す Parameter（例：学校／iPad／クリア）を選べます。
      並べ方ごとに覚えているので、切り替えても元に戻せます。設定は iCloud（dashboard/layout.json）。
 
+   中のウィジェットの編集（▶ →「中のウィジェットを編集」）
+     並べているスクリプトのメニュー（それぞれの ▶ と同じ）を開きます。
+     習慣・カウントダウン・アプリ・カレンダーのグループなどの編集は、そこから。
+
    ウィジェット設定の「Parameter」（任意・カンマ区切り）
      A〜E   … このウィジェットだけ並べ方を変える（複数の DASHBOARD を置くとき）
      dark   … 暗色（すべての枠に渡す）
@@ -300,8 +304,29 @@ async function pickSlots(settings) {
   }
 }
 
+// ▶ →「中のウィジェットを編集」：並べているスクリプトのメニュー（それぞれの ▶ と同じ。習慣・カウントダウン・
+// アプリ・カレンダーのグループの編集など）を開く。そのスクリプトを Scriptable で実行し直す
+async function editInner(settings) {
+  const layout = settings.layout;
+  const used = [];
+  slotNames(settings, layout).forEach(n => { const w = settings.slots[layout][n.idx].w; if (!used.includes(w)) used.push(w); });
+  const rest = NAMES.filter(n => !used.includes(n));
+  const list = used.concat(rest);
+  const i = await sheet("どのウィジェットを編集しますか（上が並べ方 " + layout + " に入っているもの）", list.map(n => LABEL[n] + "（" + n + "）"));
+  if (i < 0) return;
+  if (!scriptPath(list[i])) {
+    const a = new Alert();
+    a.title = "「" + list[i] + "」が見つかりません";
+    a.message = "Scriptable にこの名前のスクリプトがあるか確かめてください。";
+    a.addAction("OK");
+    await a.presentAlert();
+    return;
+  }
+  Safari.open("scriptable:///run?scriptName=" + encodeURIComponent(list[i]));
+}
+
 async function chooseAction() {
-  const opts = [["プレビュー（特大）", "preview"], ["並べ方を選ぶ", "layout"], ["枠の中身を選ぶ", "slots"]];
+  const opts = [["プレビュー（特大）", "preview"], ["並べ方を選ぶ", "layout"], ["枠の中身を選ぶ", "slots"], ["中のウィジェットを編集", "edit"]];
   const i = await sheet("DASHBOARD", opts.map(o => o[0]));
   return i >= 0 ? opts[i][1] : null;
 }
@@ -315,6 +340,8 @@ if (action === "layout") {
   await pickLayout(SETTINGS);
 } else if (action === "slots") {
   await pickSlots(SETTINGS);
+} else if (action === "edit") {
+  await editInner(SETTINGS);
 } else if (action) {
   const widget = await makeWidget(SETTINGS);
   if (action === "preview") {

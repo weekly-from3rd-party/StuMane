@@ -609,6 +609,8 @@ const CASES = {
     r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, param: 'A,クリア' });
     t = dump(r.w);
     check('DASHBOARD Parameter の A〜D とクリアはすべての枠に渡る', slotsOf(r.w).length === 4 && !t.includes('#ff3b30') && !t.includes('regularMono'));
+    r = await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 3] });
+    check('DASHBOARD ▶ →「中のウィジェットを編集」→ 並べているもの（C：カレンダー・時計）を先頭に・選んだスクリプトを開く', r.log.some(l => l.includes('」カレンダー（calendar）|時計（clock）|')) && r.log.includes('open scriptable:///run?scriptName=habit'), r.log.join(' | '));
     FILES.delete('/icloud/todo.js');
     r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), param: 'A' });
     check('DASHBOARD スクリプトが無い枠は案内を出す（ほかの枠はそのまま）', dump(r.w).includes('「todo」というスクリプトが見つかりません') && dump(r.w).includes('冬休み'));
