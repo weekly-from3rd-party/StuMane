@@ -280,6 +280,7 @@ function hourSection(parent0, now, pitch) {
   const parent = vstack(parent0);
   parent.url = TAP.hours;
   sectionHead(parent, "24H", pad2(now.getHours()) + ":00–");
+  pitch = fitPitch(pitch, 24);
   leftLine(parent, r => addDotRow(r, hourStates(now), pitch));
   parent.addSpacer(3);
   const marks = hstack(parent);
@@ -501,6 +502,12 @@ function addDots(parent, text, height, color) {
 }
 
 // 点の列：1=点灯 / 0=消灯 / "a"=赤 / "r"=輪 / "R"=赤い輪
+// DASHBOARD の狭い列（3 分割の 1/3 など）では、点の列が横にはみ出さないよう間隔を詰める
+function fitPitch(pitch, n) {
+  if (typeof __DASH__ === "undefined" || !__DASH__.width) return pitch;
+  return Math.min(pitch, Math.floor((__DASH__.width - 32) / n * 10) / 10);
+}
+
 function addDotRow(parent, states, pitch) {
   const size = new Size(states.length * pitch, pitch);
   const dc = new DrawContext();

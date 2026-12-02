@@ -193,7 +193,7 @@ function buildMedium(w, D) {
   main.spacing = 10;
 
   const dc = vstack(main);
-  dc.size = new Size(40, 0);
+  dc.size = new Size(GLASS ? 48 : 40, 0);   // クリアは文字が 1pt 大きく太いので「TODO」「DONE」が切れないように
   leftLine(dc, r => addDots(r, count(D.today.length), 24, D.today.length ? P.ink : P.faint));
   dc.addSpacer(4);
   leftLine(dc, r => addText(r, "TODO", mono(10, "semibold"), P.accent));

@@ -655,6 +655,20 @@ const CASES = {
       && JSON.parse(FILES.get('/icloud/dashboard/layout.json')).sets.map(x => x.name).join() === 'メイン,勉強', FILES.get('/icloud/dashboard/layout.json').slice(0, 80));
     r = await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [0, 3], alerts: [0] });
     check('DASHBOARD セット：削除', JSON.parse(FILES.get('/icloud/dashboard/layout.json')).sets.map(x => x.name).join() === 'メイン');
+    // 3 分割の 1/3 に習慣・時計（大）：28 日の点・24 時間の点が列の幅に収まる
+    FILES.set('/icloud/dashboard/layout.json', JSON.stringify({ sets: [{ name: 'メイン', layout: 'E', e: ['T', 'T', 'T'], split: '111', slots: { E: [{ w: 'calendar' }, {}, {}, { w: 'habit' }, {}, {}, { w: 'clock' }, {}, {}] } }] }));
+    seedHabit(HAB.A); install();
+    FILES.set('/icloud/dashboard/layout.json', JSON.stringify({ sets: [{ name: 'メイン', layout: 'E', e: ['T', 'T', 'T'], split: '111', slots: { E: [{ w: 'calendar' }, {}, {}, { w: 'habit' }, {}, {}, { w: 'clock' }, {}, {}] } }] }));
+    r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev });
+    {
+      const imgs = n => n.kind === 'image' ? [n] : (n.children || []).flatMap(imgs);
+      const widest = sl => Math.max(...imgs(sl).map(i => i.imageSize.width));
+      const [, hb, ck] = slotsOf(r.w);
+      check('DASHBOARD 1/3 の習慣（28 日）・時計（24 時間）の点が列に収まる', widest(hb) <= 205 && widest(ck) <= 205 && dump(hb).includes('筋トレ'), widest(hb) + ' / ' + widest(ck));
+    }
+    // 列の形を変えると、入れていたものを引き継ぐ（縦長の習慣 → 小の上に習慣）
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 4] });
+    check('DASHBOARD 列の形を変えると中身を引き継ぐ', JSON.parse(FILES.get('/icloud/dashboard/layout.json')).sets[0].slots.E[1].w === 'calendar', JSON.stringify(JSON.parse(FILES.get('/icloud/dashboard/layout.json')).sets[0].slots.E.slice(0, 3)));
     // 3 分割の 1/3（幅 237）のカウントダウン：残り時間の帯（単位 d・h）が横に収まる
     FILES.set('/icloud/countdown/show-large.json', JSON.stringify(['p:YEAR', 'p:MONTH', 'p:WEEK', 'p:TODAY', 'cd:冬休み']));
     FILES.set('/icloud/dashboard/layout.json', JSON.stringify({ sets: [{ name: 'メイン', layout: 'E', e: ['T', 'T', 'T'], split: '111', slots: { E: Array(9).fill({ w: 'countdown', p: '' }) } }] }));

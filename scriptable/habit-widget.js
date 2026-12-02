@@ -311,7 +311,7 @@ function habitBands(parent, D, list, slots) {
       l1.addSpacer(10);
       addStreak(l1, h, mono(12, "semibold"), 44);
       band.addSpacer(3);
-      leftLine(band, r => addDotRow(r, dayStates(h, D.now, 28), pitch));
+      leftLine(band, r => addDotRow(r, dayStates(h, D.now, 28), fitPitch(pitch, 28)));
     }
     band.addSpacer();
   }
@@ -970,6 +970,12 @@ function addDots(parent, text, height, color) {
 }
 
 // 点の列：1=点灯 / 0=消灯 / "a"=赤 / "r"=輪 / "R"=赤い輪
+// DASHBOARD の狭い列（3 分割の 1/3 など）では、点の列が横にはみ出さないよう間隔を詰める
+function fitPitch(pitch, n) {
+  if (typeof __DASH__ === "undefined" || !__DASH__.width) return pitch;
+  return Math.min(pitch, Math.floor((__DASH__.width - 32) / n * 10) / 10);
+}
+
 function addDotRow(parent, states, pitch) {
   const size = new Size(states.length * pitch, pitch);
   const dc = new DrawContext();
@@ -983,8 +989,10 @@ function addDotRow(parent, states, pitch) {
       dc.setStrokeColor(imgColor(s === "R" ? P.accent : P.ink));
       dc.strokeEllipse(new Rect(i * pitch + off + lw / 2, off + lw / 2, d - lw, d - lw));
     } else {
+      // 記録した日は大きく、まだの日は小さく（色が消えるクリア表示でも大きさで分かる。2026-12-02 ユーザー指摘「印が見えにくい」）
+      const k = s === 0 ? 0.4 : 0.9, dd = pitch * k, o = (pitch - dd) / 2;
       dc.setFillColor(imgColor(s === 1 ? P.ink : s === "a" ? P.accent : P.ghost));
-      dc.fillEllipse(new Rect(i * pitch + off, off, d, d));
+      dc.fillEllipse(new Rect(i * pitch + o, o, dd, dd));
     }
   });
   const img = parent.addImage(dc.getImage());

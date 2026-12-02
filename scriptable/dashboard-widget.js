@@ -326,7 +326,12 @@ async function pickSlots(settings) {
     if (i < 0) return;
     if (i >= names.length) {
       const j = i - names.length;
-      if (j < cols.length) settings.e[cols[j].c] = settings.e[cols[j].c] === "T" ? "S" : "T";
+      if (j < cols.length) {
+        // 形を変えたら、今入れているものを新しい形の（上の）枠に引き継ぐ（縦長 ⇄ 小の上）
+        const c = cols[j].c, toS = settings.e[c] === "T";
+        settings.slots.E[toS ? c * 3 + 1 : c * 3] = Object.assign({}, settings.slots.E[toS ? c * 3 : c * 3 + 1]);
+        settings.e[c] = toS ? "S" : "T";
+      }
       else settings.split = next;
       saveSettings(settings);
       continue;
