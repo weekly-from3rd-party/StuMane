@@ -623,24 +623,30 @@ const CASES = {
     // ▶ →「並べ方を選ぶ」→ E、「枠の中身を選ぶ」→ 右の列の形を切り替え（枠 4 つの下の 3 番目）→ 右下（小）にランチャー
     await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [2, 4] });
     await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 6] });
-    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 4, 5], texts: [''] });
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 4, 0, 5], texts: [''] });
     r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, reminders: REM.A });
     sl = slotsOf(r.w);
     check('DASHBOARD E：列の形を切り替え（右を小×2）・右下にランチャー（小）', sl.length === 5 && sl[4].size.height === 170 && dump(sl[4]).includes('[SF ') && JSON.parse(FILES.get('/icloud/dashboard/layout.json')).sets[0].e.join('') === 'TSS', sl.length + ' ' + FILES.get('/icloud/dashboard/layout.json'));
     // 縦長の列にランチャー（大）：タイルを列の幅に縮める
-    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 0, 5], texts: [''] });
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 0, 0, 5], texts: [''] });
     r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, reminders: REM.A });
     const lw = slotsOf(r.w)[0];
     check('DASHBOARD E：縦長の列のランチャーは列の幅に収まる', W(lw) - lw.size.width <= 0 && dump(lw).includes('[SF '), W(lw) + ' / ' + lw.size.width);
     // 2/3＋1/3：左の 2/3 にランチャー（大）、右の 1/3 に習慣（縦長）
     FILES.set('/icloud/dashboard/layout.json', JSON.stringify({ sets: [{ name: 'メイン', layout: 'E', e: ['T', 'S', 'T'], split: '111' }] }));
     await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 7] });          // 列の幅 111 → 21（枠 4・列の形 3 の下）
-    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 0, 5], texts: [''] });   // 左（2/3）（大）にランチャー
-    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 1, 2], texts: [''] });   // 右（1/3）（縦長）に習慣
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 0, 0, 5], texts: [''] });   // 左（2/3）（大）にランチャー
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 1, 0, 2], texts: [''] });   // 右（1/3）（縦長）に習慣
     r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, reminders: REM.A });
     sl = slotsOf(r.w);
     check('DASHBOARD E：2/3 にランチャー（大）・1/3 に習慣（縦長）', sl.length === 2 && sl[0].size.width === 475 && sl[1].size.width === 237 && dump(sl[0]).includes('[SF ') && dump(sl[1]).includes('筋トレ') && over(r.w).every(x => x <= 0) && !r.errs.length,
       sl.map(x => x.size.width).join(',') + ' ' + JSON.stringify(JSON.parse(FILES.get('/icloud/dashboard/layout.json')).sets[0].split));
+    // 枠ごとに日付の有無：右（1/3）の習慣の枠だけ日付なし
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 1, 1] });
+    r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, reminders: REM.A });
+    sl = slotsOf(r.w);
+    check('DASHBOARD 枠ごとに日付を出す・出さない（右の習慣だけ消す）', (dump(sl[0]).match(/\[DOT/g) || []).length > 0 && !dump(sl[1]).includes('"MON"') && JSON.parse(FILES.get('/icloud/dashboard/layout.json')).sets[0].slots.E[6].nd === true,
+      JSON.stringify(JSON.parse(FILES.get('/icloud/dashboard/layout.json')).sets[0].slots.E));
     // セット：今のセットを複製して「勉強」→ 並べ方 A に。Parameter のセット名で表示を分ける
     await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [0, 0], texts: ['勉強'] });
     await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [2, 0] });
@@ -663,7 +669,7 @@ const CASES = {
     FILES.delete('/icloud/dashboard/layout.json');
     // ▶ →「並べ方を選ぶ」→ C、「枠の中身を選ぶ」→ 右（大）→ 時計（4）＋ Parameter
     await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [2, 2] });
-    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 1, 4], texts: ['デリー,東京'] });
+    await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 1, 0, 4], texts: ['デリー,東京'] });
     r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev });
     t = dump(r.w);
     check('DASHBOARD ▶ で並べ方と枠の中身（スクリプト・Parameter）を選ぶ', slotsOf(r.w).length === 2 && t.includes('DELHI') && JSON.parse(FILES.get('/icloud/dashboard/layout.json')).sets[0].layout === 'C', t.slice(0, 200));

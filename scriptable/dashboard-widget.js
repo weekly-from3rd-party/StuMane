@@ -26,6 +26,7 @@
 
    枠の中身（▶ →「枠の中身を選ぶ」）
      枠ごとにスクリプトと、そのスクリプトに渡す Parameter（例：学校／iPad／クリア）を選べます。
+     枠ごとに「日付：出す ⇄ 出さない」も切り替えられます（大サイズの上の日付など）。
      並べ方ごとに覚えているので、切り替えても元に戻せます。設定は iCloud（dashboard/layout.json）。
 
    中のウィジェットの編集（▶ →「中のウィジェットを編集」）
@@ -108,7 +109,7 @@ function normalizeSet(s, name) {
     const saved = (s.slots && Array.isArray(s.slots[k])) ? s.slots[k] : [];
     slots[k] = DEFAULT_SLOTS[k].map((w, i) => {
       const x = saved[i];
-      return x && NAMES.includes(x.w) ? { w: x.w, p: String(x.p || "") } : { w, p: "" };
+      return x && NAMES.includes(x.w) ? { w: x.w, p: String(x.p || ""), nd: !!x.nd } : { w, p: "", nd: false };
     });
   });
   const e = Array.isArray(s.e) && s.e.length === 3 ? s.e.map(x => (x === "S" ? "S" : "T")) : DEFAULT_E.slice();
@@ -217,7 +218,7 @@ async function drawInto(stack, slot, family, width) {
   await found.fm.downloadFileFromiCloud(found.p);
   const src = found.fm.readString(found.p);
   if (src.indexOf("__DASH__") < 0) throw new Error("「" + slot.w + "」のコードが古いので、最新に貼り替えてください");
-  const param = slot.p.split(/[,、]/).map(s => s.trim()).filter(Boolean).concat(PASS).join(",");
+  const param = slot.p.split(/[,、]/).map(s => s.trim()).filter(Boolean).concat(PASS, slot.nd ? ["日付なし"] : []).join(",");
   const w = slotWidget(stack);
   const fakeArgs = { widgetParameter: param || null, queryParameters: {}, shortcutParameter: null, plainTexts: [], urls: [], fileURLs: [], images: [] };
   const fakeConfig = { runsInWidget: true, runsInApp: false, runsWithSiri: false, runsInActionExtension: false, runsInAccessoryWidget: false, widgetFamily: family };
@@ -310,7 +311,7 @@ async function pickSlots(settings) {
     const layout = settings.layout;
     const names = slotNames(settings, layout);
     const sl = settings.slots[layout];
-    const labels = names.map(n => n.label + "：" + LABEL[sl[n.idx].w] + (sl[n.idx].p ? "（" + sl[n.idx].p + "）" : ""));
+    const labels = names.map(n => n.label + "：" + LABEL[sl[n.idx].w] + (sl[n.idx].p ? "（" + sl[n.idx].p + "）" : "") + (sl[n.idx].nd ? "・日付なし" : ""));
     // 3 列のときは、下に列の形の切り替え（縦長 ⇄ 小×2）
     // 3 列のときは、下に列の形の切り替えと列の幅の切り替え
     const cols = LAYOUTS[layout].three ? columns(settings, layout) : [];
@@ -332,6 +333,14 @@ async function pickSlots(settings) {
     }
     const idx = names[i].idx;
     const slot = sl[idx];
+    // 枠ごとに：入れるものを変える／日付を出す・出さない（2026-12-02 ユーザー依頼）
+    const what = await sheet(names[i].label + "：" + LABEL[slot.w], ["入れるもの・Parameter を変える", slot.nd ? "日付：出さない → 出す にする" : "日付：出す → 出さない にする"]);
+    if (what < 0) continue;
+    if (what === 1) {
+      slot.nd = !slot.nd;
+      saveSettings(settings);
+      continue;
+    }
     const k = await sheet(names[i].label + "に入れるもの", NAMES.map(n => (n === slot.w ? "✓ " : "　 ") + LABEL[n] + "（" + n + "）"));
     if (k < 0) continue;
     const a = new Alert();
@@ -341,7 +350,7 @@ async function pickSlots(settings) {
     a.addAction("決定");
     a.addCancelAction("キャンセル");
     if ((await a.presentAlert()) !== 0) continue;
-    sl[idx] = { w: NAMES[k], p: String(a.textFieldValue(0) || "").trim() };
+    sl[idx] = { w: NAMES[k], p: String(a.textFieldValue(0) || "").trim(), nd: slot.nd };
     saveSettings(settings);
   }
 }
