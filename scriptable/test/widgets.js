@@ -34,7 +34,7 @@ const CASES = {
   'tilt-clock-widget.js': [['ちょうど', { now: T(0, 23, 0) }], ['半', { now: T(0, 23, 40) }], ['1 桁', { now: T(0, 7, 40) }], ['右', { now: T(0, 23, 40), param: '右' }],
                            ['時刻', { now: T(0, 23, 40), param: '時刻' }], ['半の印', { now: T(0, 7, 40), param: '半' }]],
   'hourglass-widget.js': [['動いている', { now: T(1, 2, 0), hg: [T(1, 0), T(1, 6)] }], ['終わった', { now: T(1, 7, 0), hg: [T(1, 0), T(1, 6)] }],
-                          ['待機', { now: T(1, 2, 0), hg: null }], ['クリア', { now: T(1, 2, 0), hg: [T(1, 0), T(1, 6)], param: 'クリア' }], ['左', { now: T(1, 2, 0), hg: [T(1, 0), T(1, 6)], param: '左' }],
+                          ['待機', { now: T(1, 2, 0), hg: null }], ['クリア', { now: T(1, 2, 0), hg: [T(1, 0), T(1, 6)], param: 'クリア' }], ['日付なし', { now: T(1, 2, 0), hg: [T(1, 0), T(1, 6)], param: '日付なし' }], ['左', { now: T(1, 2, 0), hg: [T(1, 0), T(1, 6)], param: '左' }],
                           ['だけ', { now: T(1, 2, 0), hg: [T(1, 0), T(1, 6)], param: 'だけ,右' }]],
   'habit-widget.js': [['通常', { hab: HAB.A }], ['記録なし', { hab: HAB.NONE }], ['1 つだけ', { hab: HAB.A, param: '読書' }], ['クリア', { hab: HAB.A, param: 'クリア' }], ['日付なし', { hab: HAB.A, param: '日付なし,クリア' }], ['透明未設定', { hab: HAB.A, param: '透明' }]],
 };
@@ -106,6 +106,11 @@ const CASES = {
   // 日付なし：大の上の日付の見出しを出さない（ほかの語と組み合わせても名前・絞り込みに使わない）
   {
     seedHabit(HAB.A);
+    for (const fam of ['medium', 'large']) {
+      const h = async param => dump((await run({ file: 'hourglass-widget.js', family: fam, now: T(0, 10, 30), param })).w);
+      const a = await h(''), b = await h('日付なし');
+      check('日付なし hourglass ' + fam + '：日付は出す／日付なしで消す', a.includes('10.05') && a.includes('MON') && !b.includes('10.05') && !b.includes('"MON"'));
+    }
     for (const [f, o, word] of [['countdown-widget.js', {}, '冬休み'], ['habit-widget.js', {}, '筋トレ'], ['todo-widget.js', { reminders: REM.A }, 'レポート提出'], ['clock-widget.js', {}, 'LONDON']]) {
       const big = async param => dump((await run(Object.assign({ file: f, family: 'large', now: T(0, 10, 30), param }, o))).w);
       const a = await big(''), b = await big('日付なし,クリア');

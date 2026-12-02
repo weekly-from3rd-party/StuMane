@@ -31,6 +31,7 @@
      だけ    … 縦長の砂時計だけを枠いっぱいに横倒しで描く（寝た姿勢で見ると縦長。向きは 左 / 右 で）
      dark    … ホーム画面で暗色
      クリア      … ホーム画面の表示を「クリア」にしたとき用（薄い部分を濃く・文字を太く・画像を白に）
+     日付なし     … 中・大の日付（12.02 WED）を出さない
    ============================================================ */
 
 // ---------- 設定 ----------
@@ -51,6 +52,9 @@ function applyParams(list) {
   TURN = list.some(p => /^(右|right)$/i.test(p)) ? "right" : list.some(p => /^(左|left)$/i.test(p)) || ONLY ? "left" : null;
 }
 applyParams(PARAMS);
+// 中・大の日付（2026-12-02 ユーザー依頼「砂時計も日付を出す・出さないを選べるように」）。「日付なし」で出さない
+const NO_DATE = PARAMS.some(p => /^(日付なし|nodate)$/i.test(p));
+const WEEK = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
 // ---------- 色（Nothing デザインテンプレ：白基調） ----------
 const PALETTES = {
@@ -155,14 +159,27 @@ async function makeWidget(family, sample) {
     b.addSpacer();
     return w;
   }
-  // 中・大：左に大きな砂時計、右に文字
+  // 中・大：左に大きな砂時計、右に文字。大は上に日付の行、中は右の列のいちばん上に日付
   const big = family === "large";
   w.setPadding(big ? 18 : 12, big ? 18 : 14, big ? 16 : 11, big ? 18 : 14);
+  if (big && !NO_DATE) {
+    const d = hstack(w);
+    d.centerAlignContent();
+    addText(d, md(now), mono(15, "semibold"), P.ink);
+    d.addSpacer(8);
+    addText(d, WEEK[now.getDay()], mono(11, "semibold"), P.dim);
+    d.addSpacer();
+    w.addSpacer(10);
+  }
   const row = hstack(w);
   row.topAlignContent();
   addImage(row, image(S, null, null, big ? 12 : 7.4, SAND.home));
   row.addSpacer(16);
   const col = vstack(row);
+  if (!big && !NO_DATE) {
+    addText(col, md(now) + " " + WEEK[now.getDay()], mono(10.5, "semibold"), P.dim);
+    col.addSpacer(2);
+  }
   textLines(col, S, now, { label: big ? 15 : 13, time: big ? 34 : 30, sub: big ? 12 : 11 }, P);
   col.addSpacer();
   const left = hstack(col);
@@ -458,6 +475,7 @@ function mono(size, weight) {
 
 function pad2(n) { return String(n).padStart(2, "0"); }
 function hm(d) { return pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
+function md(d) { return pad2(d.getMonth() + 1) + "." + pad2(d.getDate()); }
 
 async function preview(w, family) {
   const fn = {
