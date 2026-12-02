@@ -40,6 +40,7 @@
      2     … 2 ページ目（中は 9〜16 個目、大は 17〜32 個目）を表示
      dark  … 暗色テーマ（文字が白。暗い壁紙向け）
      クリア      … ホーム画面の表示を「クリア」にしたとき用（薄い部分を濃く・文字を太く・画像を白に）
+     日付なし    … 大・特大で上の日付（11.30 MON・APPS）を出さない（例：iPhone,クリア,日付なし）
      透明  … 背景を透明に（設定方法は TODAY / TOMORROW と同じ）
      例）勉強,2　／　透明,生活
 
@@ -78,7 +79,7 @@ const DIR = "launcher";   // 透明背景の保存先フォルダ
 const PARAMS = String(args.widgetParameter || "")
   .split(/[,、，]/).map(s => s.trim()).filter(Boolean)
   .flatMap(t => {
-    const kw = x => /^(\d+|dark|light|透明|clear|クリア|glass)$/i.test(x);
+    const kw = x => /^(\d+|dark|light|透明|clear|クリア|glass|日付なし|nodate)$/i.test(x);
     const w = t.split(/\s+/);
     return w.length > 1 && w.some(kw) ? [w.filter(x => !kw(x)).join(" ")].filter(Boolean).concat(w.filter(kw)) : [t];
   });
@@ -86,7 +87,8 @@ const THEME = PARAMS.map(p => p.toLowerCase()).find(p => p === "dark" || p === "
 const CLEAR = PARAMS.some(p => /^(透明|clear)$/i.test(p));
 const PAGE = Math.max(1, parseInt(PARAMS.find(p => /^\d+$/.test(p)) || "1", 10));
 // 数字・dark・透明 以外はセット名
-const SET_NAME = PARAMS.find(p => !/^\d+$/.test(p) && !/^(dark|light|透明|clear|クリア|glass)$/i.test(p)) || "";
+const SET_NAME = PARAMS.find(p => !/^\d+$/.test(p) && !/^(dark|light|透明|clear|クリア|glass|日付なし|nodate)$/i.test(p)) || "";
+const NO_DATE = PARAMS.some(p => /^(日付なし|nodate)$/i.test(p));   // 大・特大の日付の見出しを出さない（2026-12-02 ユーザー依頼）
 
 // ---------- 色（Nothing デザインテンプレ：白基調） ----------
 const PALETTES = {
@@ -176,8 +178,12 @@ async function makeWidget(family, setName) {
   if (family === "large" || family === "extraLarge") {
     const pad = family === "large" ? [16, 16, 14, 16] : [18, 18, 16, 18];
     w.setPadding(...pad);
-    header(w, now, family === "large" ? 26 : 24, set);
-    w.addSpacer(12);
+    if (NO_DATE) {
+      w.addSpacer();   // 見出しの代わりに、タイルを上下の真ん中へ
+    } else {
+      header(w, now, family === "large" ? 26 : 24, set);
+      w.addSpacer(12);
+    }
   } else {
     w.setPadding(12, 13, 11, 13);
   }

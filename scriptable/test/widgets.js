@@ -95,6 +95,11 @@ const CASES = {
       const tt = dump(rr.w);
       if (tt.includes('BBB') && !tt.includes('regularMono') && !/bg#0d0d0d(?!@)/.test(tt)) ok.push(p);
     }
+    {
+      const lg = async param => dump((await run({ file: 'launcher-widget.js', family: 'large', now: T(0, 10), param })).w);
+      const a = await lg('iPhone,クリア'), b = await lg('iPhone,クリア,日付なし'), c = await lg('iPhone 日付なし');
+      check('LAUNCHER Parameter「日付なし」で大の日付の見出しを出さない（セット名・クリアと組み合わせ可）', a.includes('"APPS"') && !b.includes('"APPS"') && !b.includes('[DOT') && b.includes('BBB') && c.includes('BBB') && !c.includes('"APPS"'));
+    }
     check('LAUNCHER セット名とクリアを組み合わせる（カンマ・読点・全角カンマ・空白）', ok.length === 5, ok.join(' / '));
     reset();
   }
