@@ -73,8 +73,15 @@ const CONFIG = {
 const DIR = "launcher";   // 透明背景の保存先フォルダ
 
 // ---------- パラメータ ----------
+// 区切りはカンマ・読点・全角カンマ。「iPhone クリア」のように空白で区切っても、クリア・dark・数字などは分けて読む
+// （セット名には空白が入ることがあるので、空白では決まった語だけを切り出す）
 const PARAMS = String(args.widgetParameter || "")
-  .split(/[,、]/).map(s => s.trim()).filter(Boolean);
+  .split(/[,、，]/).map(s => s.trim()).filter(Boolean)
+  .flatMap(t => {
+    const kw = x => /^(\d+|dark|light|透明|clear|クリア|glass)$/i.test(x);
+    const w = t.split(/\s+/);
+    return w.length > 1 && w.some(kw) ? [w.filter(x => !kw(x)).join(" ")].filter(Boolean).concat(w.filter(kw)) : [t];
+  });
 const THEME = PARAMS.map(p => p.toLowerCase()).find(p => p === "dark" || p === "light") || CONFIG.theme;
 const CLEAR = PARAMS.some(p => /^(透明|clear)$/i.test(p));
 const PAGE = Math.max(1, parseInt(PARAMS.find(p => /^\d+$/.test(p)) || "1", 10));

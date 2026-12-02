@@ -86,6 +86,18 @@ const CASES = {
     const cols = new Set(imgs(w).flatMap(i => i.src.ops || []).map(o => o.c.hex));
     check('COUNTDOWN クリア：ドット数字・点バーは白で描く', cols.size && [...cols].every(h => h === '#ffffff'), [...cols].join(','));
   }
+  {
+    reset();
+    FILES.set('/icloud/launcher/sets.json', JSON.stringify([{ name: 'iPad', apps: [{ label: 'AAA', icon: 'x', url: 'notion://' }] }, { name: 'iPhone', apps: [{ label: 'BBB', icon: 'x', url: 'notion://', style: 'invert' }] }]));
+    const ok = [];
+    for (const p of ['iPhone,クリア', 'iPhone、クリア', 'クリア,iPhone', 'iPhone クリア', 'iPhone，クリア']) {
+      const rr = await run({ file: 'launcher-widget.js', family: 'medium', now: T(0, 10), param: p });
+      const tt = dump(rr.w);
+      if (tt.includes('BBB') && !tt.includes('regularMono') && !/bg#0d0d0d(?!@)/.test(tt)) ok.push(p);
+    }
+    check('LAUNCHER セット名とクリアを組み合わせる（カンマ・読点・全角カンマ・空白）', ok.length === 5, ok.join(' / '));
+    reset();
+  }
   // クリア：5 本も、画像（ドット・線画）は白・文字はグループ名やセット名として扱わない
   for (const [f, o] of [['habit-widget.js', {}], ['todo-widget.js', { reminders: REM.A }], ['clock-widget.js', {}], ['launcher-widget.js', {}], ['hourglass-widget.js', {}]]) {
     if (f === 'habit-widget.js') seedHabit(HAB.A);
