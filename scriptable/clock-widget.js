@@ -21,6 +21,7 @@
      ロンドン,パリ … 表示する都市（下の CITIES にある名前）
      dark          … 暗色テーマ（文字が白。暗い壁紙向け）
      クリア      … ホーム画面の表示を「クリア」にしたとき用（薄い部分を濃く・文字を太く・画像を白に）
+     日付なし     … 大・特大の上の日付（12.02 WED など）を出さない
      透明          … 背景を透明に（設定方法は TODAY / TOMORROW と同じ）
      例）透明,ニューヨーク
 
@@ -52,6 +53,7 @@ const PARAMS = String(args.widgetParameter || "")
   .split(/[,、]/).map(s => s.trim()).filter(Boolean);
 const THEME = PARAMS.map(p => p.toLowerCase()).find(p => p === "dark" || p === "light") || CONFIG.theme;
 const CLEAR = PARAMS.some(p => /^(透明|clear)$/i.test(p));
+const NO_DATE = PARAMS.some(p => /^(日付なし|nodate)$/i.test(p));   // 大・特大の日付の見出しを出さない（2026-12-02 ユーザー依頼）
 const ZONES = (() => {
   const pick = PARAMS.filter(p => CITIES[p]);
   return (pick.length ? pick : CONFIG.cities).map(c => {
@@ -184,12 +186,14 @@ function buildMedium(w, now) {
   left.addSpacer(6);
   hourDots(left, now, 24, 6);
   left.addSpacer();
-  const d = hstack(left);
-  d.centerAlignContent();
-  addDots(d, md(now), 24, P.ink);
-  d.addSpacer(8);
-  addText(d, WEEK[now.getDay()], mono(10, "semibold"), P.dim);
-  d.addSpacer();
+  if (!NO_DATE) {
+    const d = hstack(left);
+    d.centerAlignContent();
+    addDots(d, md(now), 24, P.ink);
+    d.addSpacer(8);
+    addText(d, WEEK[now.getDay()], mono(10, "semibold"), P.dim);
+    d.addSpacer();
+  }
 
   const rule = vstack(main);
   rule.size = new Size(1, 0);
@@ -258,14 +262,16 @@ function buildExtraLarge(w, now) {
 function largeTop(parent0, now) {
   const parent = vstack(parent0);
   parent.url = TAP.time;
-  const h = hstack(parent);
-  h.centerAlignContent();
-  addDots(h, md(now), 26, P.ink);
-  h.addSpacer(10);
-  addText(h, WEEK[now.getDay()], mono(11, "semibold"), P.ink);
-  h.addSpacer();
-  addText(h, CONFIG.home, mono(10.5), P.faint);
-  parent.addSpacer(10);
+  if (!NO_DATE) {
+    const h = hstack(parent);
+    h.centerAlignContent();
+    addDots(h, md(now), 26, P.ink);
+    h.addSpacer(10);
+    addText(h, WEEK[now.getDay()], mono(11, "semibold"), P.ink);
+    h.addSpacer();
+    addText(h, CONFIG.home, mono(10.5), P.faint);
+    parent.addSpacer(10);
+  }
   leftLine(parent, r => addClock(r, now, null, mono(44, "semibold"), P.ink));
 }
 

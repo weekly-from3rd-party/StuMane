@@ -18,6 +18,7 @@
      dark        … 暗色テーマ（文字が白。暗い壁紙向け）
      透明        … 背景を透明に（下の「透明背景の設定」が必要）
      クリア      … ホーム画面の表示を「クリア」にしたとき用（薄い部分を濃く・文字を太く）
+     日付なし     … 大・特大の上の日付（12.02 WED など）を出さない
      例）透明,大学
 
    アプリ内で ▶ 実行すると、サイズを選んでプレビューできます。
@@ -48,9 +49,10 @@ const PARAMS = String(args.widgetParameter || "")
   .split(/[,、]/).map(s => s.trim()).filter(Boolean);
 const THEME = PARAMS.map(p => p.toLowerCase()).find(p => p === "dark" || p === "light") || CONFIG.theme;
 const CLEAR = PARAMS.some(p => /^(透明|clear)$/i.test(p));
+const NO_DATE = PARAMS.some(p => /^(日付なし|nodate)$/i.test(p));   // 大・特大の日付の見出しを出さない（2026-12-02 ユーザー依頼）
 // Parameter の名前（グループ名かカレンダー名）。グループは loadData で展開する
 const CAL_NAMES = (() => {
-  const names = PARAMS.filter(p => !/^(dark|light|透明|clear|クリア|glass)$/i.test(p));
+  const names = PARAMS.filter(p => !/^(dark|light|透明|clear|クリア|glass|日付なし|nodate)$/i.test(p));
   return names.length ? names : CONFIG.calendars;
 })();
 let PREVIEW_NAMES = null;   // ▶ のプレビューで選んだグループ（Parameter の代わり）
@@ -267,17 +269,19 @@ function withLastDone(events) {
 function buildLarge(w, D) {
   w.setPadding(16, 16, 14, 16);
   const n = D.now;
-  const h = hstack(w);
-  h.centerAlignContent();
-  addDots(h, md(n), 26, P.ink);
-  h.addSpacer(10);
-  addText(h, WEEK[n.getDay()], mono(11, "semibold"), P.ink);
-  h.addSpacer();
-  addText(h, "UPD " + hm(n), mono(9), P.faint);
-  w.addSpacer(10);
+  if (!NO_DATE) {
+    const h = hstack(w);
+    h.centerAlignContent();
+    addDots(h, md(n), 26, P.ink);
+    h.addSpacer(10);
+    addText(h, WEEK[n.getDay()], mono(11, "semibold"), P.ink);
+    h.addSpacer();
+    addText(h, "UPD " + hm(n), mono(9), P.faint);
+    w.addSpacer(10);
+  }
 
   const s = ROWSTYLE.large;
-  const budget = ROOMY ? 280 : 255;
+  const budget = (ROOMY ? 280 : 255) + (NO_DATE ? 36 : 0);   // 見出しが無ければその分も一覧に
   const live = D.today.events.filter(e => !e.past);
   const tmr = D.tomorrow.events;
   // 明日の見出し＋1 件ぶんを残して、今日を先に詰める
@@ -1012,7 +1016,7 @@ async function askGroupName(title, text, others) {
   a.addCancelAction("キャンセル");
   if ((await a.presentAlert()) !== 0) return null;
   const name = String(a.textFieldValue(0) || "").replace(/[,、]/g, " ").replace(/\s+/g, " ").trim();
-  if (!name || /^(dark|light|透明|clear|クリア|glass)$/i.test(name)) {
+  if (!name || /^(dark|light|透明|clear|クリア|glass|日付なし|nodate)$/i.test(name)) {
     await notice("その名前は使えません", "空・dark・light・透明 以外の名前にしてください。");
     return null;
   }

@@ -30,6 +30,7 @@
      dark         … 暗色テーマ（文字が白。暗い壁紙向け）
      透明         … 背景を透明に（設定方法は TODAY / TOMORROW と同じ）
      クリア       … ホーム画面の表示を「クリア」にしたとき用（薄い部分を濃く・文字を太く）
+     日付なし      … 大・特大の上の日付（12.02 WED など）を出さない
      例）透明,期末試験
 
    表示する内容（サイズごと）
@@ -59,8 +60,9 @@ const PARAMS = String(args.widgetParameter || "")
   .split(/[,、]/).map(s => s.trim()).filter(Boolean);
 const THEME = PARAMS.map(p => p.toLowerCase()).find(p => p === "dark" || p === "light") || CONFIG.theme;
 const CLEAR = PARAMS.some(p => /^(透明|clear)$/i.test(p));
+const NO_DATE = PARAMS.some(p => /^(日付なし|nodate)$/i.test(p));   // 大・特大の日付の見出しを出さない（2026-12-02 ユーザー依頼）
 const MODES = { "年": "YEAR", year: "YEAR", "月": "MONTH", month: "MONTH", "週": "WEEK", week: "WEEK" };
-const OTHER = PARAMS.filter(p => !/^(dark|light|透明|clear|クリア|glass)$/i.test(p));
+const OTHER = PARAMS.filter(p => !/^(dark|light|透明|clear|クリア|glass|日付なし|nodate)$/i.test(p));
 const MODE = OTHER.map(p => MODES[p.toLowerCase()]).find(Boolean) || null;
 const TITLES = OTHER.filter(p => !MODES[p.toLowerCase()]);
 
@@ -212,16 +214,20 @@ function buildMedium(w, D) {
 // ---------- 大：日付の見出し＋選んだ項目（最大 6）を等分 ----------
 function buildLarge(w, D) {
   w.setPadding(14, 16, 6, 16);
-  dateHeader(w, D, 26);
-  w.addSpacer(4);
-  addBands(w, D, showEntries(D, "large"), (ROOMY ? 280 : 255) - 30);
+  if (!NO_DATE) {
+    dateHeader(w, D, 26);
+    w.addSpacer(4);
+  }
+  addBands(w, D, showEntries(D, "large"), (ROOMY ? 280 : 255) - (NO_DATE ? 0 : 30));
 }
 
 // ---------- 特大（iPad）：日付の見出し＋選んだ項目（最大 12）を 2 列に ----------
 function buildExtraLarge(w, D) {
   w.setPadding(16, 18, 8, 18);
-  dateHeader(w, D, 24);
-  w.addSpacer(4);
+  if (!NO_DATE) {
+    dateHeader(w, D, 24);
+    w.addSpacer(4);
+  }
   const list = showEntries(D, "extraLarge");
   const half = Math.ceil(list.length / 2);
   const main = hstack(w);

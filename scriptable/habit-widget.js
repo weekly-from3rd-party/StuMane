@@ -40,6 +40,7 @@
      読書        … その習慣だけ表示（小サイズは 1 つ目を大きく表示）
      dark        … 暗色テーマ（文字が白。暗い壁紙向け）
      クリア      … ホーム画面の表示を「クリア」にしたとき用（薄い部分を濃く・文字を太く・画像を白に）
+     日付なし     … 大・特大の上の日付（12.02 WED など）を出さない
      透明        … 背景を透明に（設定方法は TODAY / TOMORROW と同じ）
      例）透明,読書
 
@@ -59,7 +60,8 @@ const PARAMS = String(args.widgetParameter || "")
   .split(/[,、]/).map(s => s.trim()).filter(Boolean);
 const THEME = PARAMS.map(p => p.toLowerCase()).find(p => p === "dark" || p === "light") || CONFIG.theme;
 const CLEAR = PARAMS.some(p => /^(透明|clear)$/i.test(p));
-const PICK = PARAMS.filter(p => !/^(dark|light|透明|clear|クリア|glass)$/i.test(p));   // 表示する習慣（Parameter）
+const NO_DATE = PARAMS.some(p => /^(日付なし|nodate)$/i.test(p));   // 大・特大の日付の見出しを出さない（2026-12-02 ユーザー依頼）
+const PICK = PARAMS.filter(p => !/^(dark|light|透明|clear|クリア|glass|日付なし|nodate)$/i.test(p));   // 表示する習慣（Parameter）
 
 // 一覧のうち Parameter で選んだものだけ（選んだものが一覧に無ければ全部）
 function shown(list) {
@@ -247,16 +249,20 @@ function withHighlight(list) {
 // ---------- 大：見出し＋選んだ習慣（最大 6 個）を縦に等分した帯。帯 1 本＝2 行（名前・28 日中の回数・連続日数／直近 28 日） ----------
 function buildLarge(w, D) {
   w.setPadding(16, 16, 10, 16);
-  largeHeader(w, D);
-  w.addSpacer(6);
+  if (!NO_DATE) {
+    largeHeader(w, D);
+    w.addSpacer(6);
+  }
   habitBands(w, D, withHighlight(pickedHabits(D, "large")));
 }
 
 // ---------- 特大（iPad）：見出し＋選んだ習慣（最大 12 個）を 2 列に。列の中は縦に等分 ----------
 function buildExtraLarge(w, D) {
   w.setPadding(18, 18, 12, 18);
-  largeHeader(w, D);
-  w.addSpacer(8);
+  if (!NO_DATE) {
+    largeHeader(w, D);
+    w.addSpacer(8);
+  }
   const list = withHighlight(pickedHabits(D, "extraLarge"));
   const half = Math.ceil(list.length / 2);
   const main = hstack(w);

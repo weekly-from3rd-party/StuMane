@@ -17,6 +17,7 @@
      仕事,買い物 … そのリストだけ表示
      dark        … 暗色テーマ（文字が白。暗い壁紙向け）
      クリア      … ホーム画面の表示を「クリア」にしたとき用（薄い部分を濃く・文字を太く・画像を白に）
+     日付なし     … 大・特大の上の日付（12.02 WED など）を出さない
      透明        … 背景を透明に（設定方法は TODAY / TOMORROW と同じ）
      例）透明,仕事
 
@@ -37,8 +38,9 @@ const PARAMS = String(args.widgetParameter || "")
   .split(/[,、]/).map(s => s.trim()).filter(Boolean);
 const THEME = PARAMS.map(p => p.toLowerCase()).find(p => p === "dark" || p === "light") || CONFIG.theme;
 const CLEAR = PARAMS.some(p => /^(透明|clear)$/i.test(p));
+const NO_DATE = PARAMS.some(p => /^(日付なし|nodate)$/i.test(p));   // 大・特大の日付の見出しを出さない（2026-12-02 ユーザー依頼）
 const LISTS = (() => {
-  const names = PARAMS.filter(p => !/^(dark|light|透明|clear|クリア|glass)$/i.test(p));
+  const names = PARAMS.filter(p => !/^(dark|light|透明|clear|クリア|glass|日付なし|nodate)$/i.test(p));
   return names.length ? names : CONFIG.lists;
 })();
 
@@ -240,17 +242,19 @@ function buildMedium(w, D) {
 function buildLarge(w, D) {
   w.setPadding(16, 16, 14, 16);
   const n = D.now;
-  const h = hstack(w);
-  h.centerAlignContent();
-  addDots(h, md(n), 26, P.ink);
-  h.addSpacer(10);
-  addText(h, WEEK[n.getDay()], mono(11, "semibold"), P.ink);
-  h.addSpacer();
-  addText(h, "UPD " + hm(n), mono(9), P.faint);
-  w.addSpacer(10);
+  if (!NO_DATE) {
+    const h = hstack(w);
+    h.centerAlignContent();
+    addDots(h, md(n), 26, P.ink);
+    h.addSpacer(10);
+    addText(h, WEEK[n.getDay()], mono(11, "semibold"), P.ink);
+    h.addSpacer();
+    addText(h, "UPD " + hm(n), mono(9), P.faint);
+    w.addSpacer(10);
+  }
 
   const s = ROWSTYLE.large;
-  const budget = ROOMY ? 280 : 255;
+  const budget = (ROOMY ? 280 : 255) + (NO_DATE ? 36 : 0);   // 見出しが無ければその分も一覧に
   // 明日の見出し＋1 件ぶんを残して、今日を先に詰める
   const keep = SEC_GAP + SEC_H + (D.tomorrow.length ? rowHeight(s) : NOTE_H);
   const t = fitList(D.today, budget - keep - SEC_H, s);

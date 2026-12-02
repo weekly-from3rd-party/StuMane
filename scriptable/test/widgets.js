@@ -25,9 +25,9 @@ const HAB = {
 };
 
 const CASES = {
-  'countdown-widget.js': [['通常', {}], ['クリア', { param: 'クリア' }], ['年', { param: '年' }], ['絞り込み・該当なし', { param: 'ないもの' }], ['大晦日', { now: new FDate(2026, 11, 31, 23, 50) }],
+  'countdown-widget.js': [['通常', {}], ['クリア', { param: 'クリア' }], ['日付なし', { param: '日付なし' }], ['年', { param: '年' }], ['絞り込み・該当なし', { param: 'ないもの' }], ['大晦日', { now: new FDate(2026, 11, 31, 23, 50) }],
                           ['透明未設定', { param: '透明' }]],
-  'todo-widget.js': [['通常', { reminders: REM.A }], ['過多', { reminders: REM.MANY }], ['長文', { reminders: REM.LONG }], ['完了', { reminders: REM.DONE }], ['クリア', { reminders: REM.MANY, param: 'クリア' }],
+  'todo-widget.js': [['通常', { reminders: REM.A }], ['過多', { reminders: REM.MANY }], ['長文', { reminders: REM.LONG }], ['完了', { reminders: REM.DONE }], ['クリア', { reminders: REM.MANY, param: 'クリア' }], ['日付なし', { reminders: REM.MANY, param: '日付なし' }],
                      ['空', { reminders: [] }], ['権限なし', { remFail: true }], ['透明未設定', { reminders: REM.A, param: '透明' }]],
   'clock-widget.js': [['通常', {}], ['0時台', { now: T(0, 0, 30) }], ['都市指定', { param: 'シドニー,オークランド,デリー' }], ['クリア', { param: 'デリー,東京,クリア' }], ['透明未設定', { param: '透明' }]],
   'launcher-widget.js': [['1 ページ目', {}], ['2 ページ目', { param: '2' }], ['空ページ', { param: '9' }], ['クリア', { param: 'クリア' }], ['透明未設定', { param: '透明' }]],
@@ -36,7 +36,7 @@ const CASES = {
   'hourglass-widget.js': [['動いている', { now: T(1, 2, 0), hg: [T(1, 0), T(1, 6)] }], ['終わった', { now: T(1, 7, 0), hg: [T(1, 0), T(1, 6)] }],
                           ['待機', { now: T(1, 2, 0), hg: null }], ['クリア', { now: T(1, 2, 0), hg: [T(1, 0), T(1, 6)], param: 'クリア' }], ['左', { now: T(1, 2, 0), hg: [T(1, 0), T(1, 6)], param: '左' }],
                           ['だけ', { now: T(1, 2, 0), hg: [T(1, 0), T(1, 6)], param: 'だけ,右' }]],
-  'habit-widget.js': [['通常', { hab: HAB.A }], ['記録なし', { hab: HAB.NONE }], ['1 つだけ', { hab: HAB.A, param: '読書' }], ['クリア', { hab: HAB.A, param: 'クリア' }], ['透明未設定', { hab: HAB.A, param: '透明' }]],
+  'habit-widget.js': [['通常', { hab: HAB.A }], ['記録なし', { hab: HAB.NONE }], ['1 つだけ', { hab: HAB.A, param: '読書' }], ['クリア', { hab: HAB.A, param: 'クリア' }], ['日付なし', { hab: HAB.A, param: '日付なし,クリア' }], ['透明未設定', { hab: HAB.A, param: '透明' }]],
 };
 
 (async () => {
@@ -101,6 +101,17 @@ const CASES = {
       check('LAUNCHER Parameter「日付なし」で大の日付の見出しを出さない（セット名・クリアと組み合わせ可）', a.includes('"APPS"') && !b.includes('"APPS"') && !b.includes('[DOT') && b.includes('BBB') && c.includes('BBB') && !c.includes('"APPS"'));
     }
     check('LAUNCHER セット名とクリアを組み合わせる（カンマ・読点・全角カンマ・空白）', ok.length === 5, ok.join(' / '));
+    reset();
+  }
+  // 日付なし：大の上の日付の見出しを出さない（ほかの語と組み合わせても名前・絞り込みに使わない）
+  {
+    seedHabit(HAB.A);
+    for (const [f, o, word] of [['countdown-widget.js', {}, '冬休み'], ['habit-widget.js', {}, '筋トレ'], ['todo-widget.js', { reminders: REM.A }, 'レポート提出'], ['clock-widget.js', {}, 'LONDON']]) {
+      const big = async param => dump((await run(Object.assign({ file: f, family: 'large', now: T(0, 10, 30), param }, o))).w);
+      const a = await big(''), b = await big('日付なし,クリア');
+      const dots = x => (x.match(/\[DOT/g) || []).length;
+      check('日付なし ' + f + '：大の日付の見出しが消え、中身はそのまま', !b.includes('"UPD') && !b.includes('"MON"') && a.includes('"MON"') && b.includes(word) && dots(b) < dots(a), dots(a) + '→' + dots(b));
+    }
     reset();
   }
   // クリア：5 本も、画像（ドット・線画）は白・文字はグループ名やセット名として扱わない

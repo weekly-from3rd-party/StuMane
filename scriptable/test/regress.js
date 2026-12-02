@@ -53,6 +53,11 @@ let fail = 0; const check = (n, ok, x = '') => { if (!ok) fail++; console.log((o
     check('クリア：ドット数字は白で描く（暗い色の画像はクリア表示で消えるため）', cols.size && [...cols].every(h => h === '#ffffff'), [...cols].join(','));
     check('クリア：カレンダー名として扱わない（予定が出る）', t.includes('英語') || /"[^"]+"  <semibold 13/.test(t));
   }
+  {
+    const a = dump((await run({ family: 'large', now: D.T(0, 11), events: D.MANY })).w), b = dump((await run({ family: 'large', now: D.T(0, 11), events: D.MANY, param: '日付なし,大学' })).w);
+    const rows = x => (x.match(/"[^"]+"  <(semibold|medium) 14\.5/g) || []).length;
+    check('日付なし：大の日付の見出しが消え、空いた分だけ予定が増える（カレンダー名としては読まない）', !b.includes('"UPD') && a.includes('"UPD') && rows(b) > rows(a), rows(a) + '→' + rows(b));
+  }
   // 時刻ラベル：前日〜／翌日まで／24:00／終日
   r = await run({ family: 'large', now: D.T(0, 0, 30), events: [D.ev('夜間観察', D.T(-1, 22), D.T(0, 1), '野外'), D.ev('徹夜', D.T(0, 20), D.T(1, 0), ''),
                   D.ev('夜行バス', D.T(0, 23), D.T(1, 2), '札幌駅')] });

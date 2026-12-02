@@ -37,6 +37,7 @@
      A〜E   … このウィジェットだけ並べ方を変える
      dark   … 暗色（すべての枠に渡す）
      クリア … ホーム画面の「クリア」表示向け（すべての枠に渡す）
+     日付なし … 大サイズの上の日付を出さない（すべての枠に渡す）
    ============================================================ */
 
 const DIR = "dashboard";
@@ -76,8 +77,8 @@ const PARAMS = String(args.widgetParameter || "")
 const THEME = PARAMS.some(p => /^dark$/i.test(p)) ? "dark" : "light";
 const GLASS = PARAMS.some(p => /^(クリア|glass)$/i.test(p));
 const FORCE = (PARAMS.find(p => /^[A-E]$/i.test(p)) || "").toUpperCase();
-const PASS = PARAMS.filter(p => /^(dark|クリア|glass)$/i.test(p));   // すべての枠に渡す
-const SET_NAME = PARAMS.find(p => !/^([A-E]|dark|light|クリア|glass)$/i.test(p)) || "";
+const PASS = PARAMS.filter(p => /^(dark|クリア|glass|日付なし|nodate)$/i.test(p));   // すべての枠に渡す
+const SET_NAME = PARAMS.find(p => !/^([A-E]|dark|light|クリア|glass|日付なし|nodate)$/i.test(p)) || "";
 
 const P = THEME === "dark"
   ? { bg: new Color("#0f0f0f"), ink: new Color("#f2f2f2"), dim: new Color("#a8a8a5"), rule: new Color("#ffffff", GLASS ? 0.5 : 0.18) }
