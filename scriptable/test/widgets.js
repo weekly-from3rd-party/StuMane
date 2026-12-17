@@ -651,7 +651,8 @@ const CASES = {
     const SRC = { calendar: 'today-tomorrow-widget.js', countdown: 'countdown-widget.js', habit: 'habit-widget.js', todo: 'todo-widget.js', clock: 'clock-widget.js', launcher: 'launcher-widget.js', hourglass: 'hourglass-widget.js' };
     const install = () => Object.entries(SRC).forEach(([n, f]) => FILES.set('/icloud/' + n + '.js', fs.readFileSync(path.join(__dirname, '..', f), 'utf8')));
     const Dsh = 'dashboard-widget.js';
-    const slotsOf = w => w.children[0].children.filter(c => c.children.length).flatMap(c => c.children.filter(x => x.children.length || x.padding));
+    // 枠の区切りは V2 で点線の画像（子を持たない）になった。スタックだけを見る
+    const slotsOf = w => w.children[0].children.filter(c => c.kind === 'stack' && c.children.length).flatMap(c => c.children.filter(x => x.kind === 'stack' && (x.children.length || x.padding)));
     // 枠の中身の高さ（見積もり）が枠に収まるか
     const over = w => slotsOf(w).map(sl => { const inner = sl.children.map(H).reduce((a, b) => a + b, 0) + (sl.padding ? sl.padding[0] + sl.padding[2] : 0); return inner - sl.size.height; });
     const ev = [{ title: '英語', startDate: T(0, 13), endDate: T(0, 14), isAllDay: false, location: 'B棟', calendar: { title: '大学' } }];

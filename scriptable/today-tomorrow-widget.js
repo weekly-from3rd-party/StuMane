@@ -246,7 +246,7 @@ function buildLarge(w, D) {
   const box = widgetBox("large"), cw = box.w - pad[1] - pad[3];
   let head = 0;
   if (!NO_DATE) {
-    head = addDateHead(w, D.now, D.today.events.length, 30);
+    head = addDateHead(w, D.now, narrow() ? null : D.today.events.length, 30);   // 狭い列は件数を出さない（PDF の dashboard）
     w.addSpacer(11);
     addDashRule(w, cw);
     w.addSpacer(11);
@@ -259,18 +259,24 @@ function buildLarge(w, D) {
   // 明日の見出し＋1 件ぶんを残して、今日を先に詰める。終わった予定（灰色の 1 件）は、今日が全部入るときだけ
   const keep = SEC_GAP + TMR_H + (tmr.length ? lineH(s) : NOTE_H);
   const live = D.today.events.filter(e => !e.past);
-  const fit = list => fitList(list, budget - keep, s) || fitList(list, budget, s);
+  const one = narrow();   // DASHBOARD の狭い列（1/3）は PDF の dashboard のとおり 1 行の予定
+  const fit = list => fitList(list, budget - keep, s, one) || fitList(list, budget, s, one);
   let t = fit(withLastDone(D.today.events));
   if (!t || t.more) t = fit(live);
   const today = vstack(w);
   today.url = calshow(D.now);
-  renderList(today, D.today, t, s);
+  renderList(today, D.today, t, s, false, narrow());
   const rest = budget - t.height - SEC_GAP;
   if (rest >= TMR_H + NOTE_H) {
     w.addSpacer(SEC_GAP);
     addTomorrow(w, D, rest, s);
   }
   w.addSpacer();
+}
+
+// DASHBOARD の狭い列（3 分割の 1/3・幅 237）
+function narrow() {
+  return typeof __DASH__ !== "undefined" && __DASH__.width && __DASH__.width < 300;
 }
 
 // 見出し：ドットの MM.DD ／ 右に曜日（太字）と予定の数。高さを返す
@@ -283,7 +289,7 @@ function addDateHead(parent, d, count, size) {
   r.size = new Size(0, size);           // 数字の高さに合わせて、曜日は上・件数は下
   rightLine(r, x => addText(x, WEEK[d.getDay()], mono(11.5, "semibold"), P.ink));
   r.addSpacer();
-  rightLine(r, x => addText(x, count ? count + (count === 1 ? " EVENT" : " EVENTS") : "NO EVENTS", mono(10.5), P.dim));
+  if (count !== null) rightLine(r, x => addText(x, count ? count + (count === 1 ? " EVENT" : " EVENTS") : "NO EVENTS", mono(10.5), P.dim));
   return img.imageSize.height;
 }
 
@@ -530,7 +536,7 @@ function rightLine(parent, add) {
 
 // ウィジェットの枠の大きさ（実寸は取れないので、画面の大きさから機種別の表で選ぶ。DASHBOARD の枠ではその幅）
 function widgetBox(family) {
-  if (typeof __DASH__ !== "undefined" && __DASH__.width) return { w: __DASH__.width, h: family === "medium" ? 170 : 342 };
+  if (typeof __DASH__ !== "undefined" && __DASH__.width) return { w: __DASH__.width, h: family === "medium" || family === "small" ? 170 : 342 };
   let z = { width: 393, height: 852 };
   try { z = Device.screenSize(); } catch (e) { /* 既定のまま */ }
   const short = Math.min(z.width, z.height), long = Math.max(z.width, z.height);

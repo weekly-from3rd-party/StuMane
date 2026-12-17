@@ -217,12 +217,13 @@ function buildMedium(w, D) {
   habitRows(w, D, list, pitch, 0);
 }
 
-// 行（等分の帯）：「● 名前 …… 直近 7 日の点」
-function habitRows(parent, D, list, pitch, slots, noMark) {
+// 行（等分の帯）：「● 名前 …… 直近 7 日の点」。gap があれば等分にせず、その間隔で上から並べる
+function habitRows(parent, D, list, pitch, slots, noMark, gap) {
   const n = Math.max(list.length, slots || 0);
   for (let i = 0; i < n; i++) {
+    if (gap && i) parent.addSpacer(gap);
     const band = vstack(parent);
-    band.addSpacer();
+    if (!gap) band.addSpacer();
     const h = list[i];
     if (h) {
       band.url = recordUrl(h.name);
@@ -237,7 +238,7 @@ function habitRows(parent, D, list, pitch, slots, noMark) {
       row.addSpacer();
       addDotRow(row, dayStates(h, D.now, 7), pitch);
     }
-    band.addSpacer();
+    if (!gap) band.addSpacer();
   }
 }
 
@@ -293,8 +294,8 @@ function buildLarge(w, D) {
   if (narrow()) {
     addCountHead(w, ratio(D, list), D.now, "HABIT", 28);
     w.addSpacer(10);
-    habitRows(w, D, list, Math.min(16, (cw - 90) / 7), 0, true);
-    w.addSpacer(8);
+    habitRows(w, D, list, Math.min(16, (cw - 90) / 7), 0, true, 14);
+    w.addSpacer();
     const best = list.slice().sort((a, b) => b.streak - a.streak)[0];
     leftLine(w, r => addText(r, "STREAK " + best.name + " " + best.streak + "D", mono(10.5), P.dim).minimumScaleFactor = 0.7);
     return;
