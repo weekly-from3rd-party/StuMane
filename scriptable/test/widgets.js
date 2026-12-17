@@ -30,7 +30,7 @@ const CASES = {
   'todo-widget.js': [['通常', { reminders: REM.A }], ['過多', { reminders: REM.MANY }], ['長文', { reminders: REM.LONG }], ['完了', { reminders: REM.DONE }], ['クリア', { reminders: REM.MANY, param: 'クリア' }], ['日付なし', { reminders: REM.MANY, param: '日付なし' }],
                      ['空', { reminders: [] }], ['権限なし', { remFail: true }], ['透明未設定', { reminders: REM.A, param: '透明' }]],
   'clock-widget.js': [['通常', {}], ['0時台', { now: T(0, 0, 30) }], ['都市指定', { param: 'シドニー,オークランド,デリー' }], ['クリア', { param: 'デリー,東京,クリア' }], ['透明未設定', { param: '透明' }]],
-  'launcher-widget.js': [['1 ページ目', {}], ['2 ページ目', { param: '2' }], ['空ページ', { param: '9' }], ['クリア', { param: 'クリア' }], ['透明未設定', { param: '透明' }]],
+  'launcher-widget.js': [['1 ページ目', {}], ['2 ページ目', { param: '2' }], ['空ページ', { param: '9' }], ['クリア', { param: 'クリア' }], ['キー', { param: 'キー' }], ['キー・クリア', { param: 'iPhone,キー,クリア' }], ['透明未設定', { param: '透明' }]],
   'tilt-clock-widget.js': [['ちょうど', { now: T(0, 23, 0) }], ['半', { now: T(0, 23, 40) }], ['1 桁', { now: T(0, 7, 40) }], ['右', { now: T(0, 23, 40), param: '右' }],
                            ['時刻', { now: T(0, 23, 40), param: '時刻' }], ['半の印', { now: T(0, 7, 40), param: '半' }]],
   'hourglass-widget.js': [['動いている', { now: T(1, 2, 0), hg: [T(1, 0), T(1, 6)] }], ['終わった', { now: T(1, 7, 0), hg: [T(1, 0), T(1, 6)] }],
@@ -99,6 +99,19 @@ const CASES = {
       const lg = async param => dump((await run({ file: 'launcher-widget.js', family: 'large', now: T(0, 10), param })).w);
       const a = await lg('iPhone,クリア'), b = await lg('iPhone,クリア,日付なし'), c = await lg('iPhone 日付なし');
       check('LAUNCHER Parameter「日付なし」で大の日付の見出しを出さない（セット名・クリアと組み合わせ可）', a.includes('"APPS"') && !b.includes('"APPS"') && !b.includes('[DOT') && b.includes('BBB') && c.includes('BBB') && !c.includes('"APPS"'));
+    }
+    {
+      const saved = FILES.get('/icloud/launcher/sets.json');
+      FILES.delete('/icloud/launcher/sets.json');
+      const kr = await run({ file: 'launcher-widget.js', family: 'large', pad: true, now: T(0, 10), param: 'キー' });
+      const kt = dump(kr.w);
+      const keys = kt.match(/H 74x74 bg#(ededed|c8141c) → /g) || [];
+      check('LAUNCHER キー：大は 4×4 のキー（名前なし・赤いアプリだけ赤）・キーごとにタップ', !kr.errs.length && keys.length === 16 && keys.filter(k => k.includes('c8141c')).length === 1 && !kt.includes('"CAL"') && !kt.includes('[DOT'), keys.length + ' ' + (kr.errs[0] || ''));
+      const kc = dump((await run({ file: 'launcher-widget.js', family: 'medium', pad: true, now: T(0, 10), param: 'キー,クリア' })).w);
+      check('LAUNCHER キー・クリア：キーは半透明・線画は白', !kc.includes('#ededed') && !kc.includes('#c8141c') && kc.includes('#ffffff') && (kc.match(/→ /g) || []).length === 8);
+      const pv = await run({ file: 'launcher-widget.js', app: true, pad: true, now: T(0, 10), sheets: [4, 1] });
+      check('LAUNCHER ▶ のプレビューで見た目（いつもの／キー）を選べる', pv.log.some(l => l.startsWith('sheet「見た目」')) && pv.log.includes('presentLarge'), pv.log.join(' | '));
+      FILES.set('/icloud/launcher/sets.json', saved);
     }
     check('LAUNCHER セット名とクリアを組み合わせる（カンマ・読点・全角カンマ・空白）', ok.length === 5, ok.join(' / '));
     reset();

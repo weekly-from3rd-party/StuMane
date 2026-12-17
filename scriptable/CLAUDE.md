@@ -159,6 +159,7 @@ iPhone と iPad（11 インチ）に置く自作のカレンダーウィジェ�
 ### LAUNCHER（`launcher-widget.js`）
 - 1 つのウィジェットに複数のアプリ。タイル（SF Symbols の線画・Light、角丸の地、英字ラベル）ごとに `url`
 - 中 4×2=8／大 4×4=16（ドット日付の見出し・`APPS 1/2`）／特大 8×3=24。Parameter `日付なし`（2026-12-02 ユーザー依頼「日にちを出すか選べるように」）で大・特大の見出しを出さず、タイルを上下の真ん中に（`NO_DATE`）。Parameter の数字でページ切り替え（中 8 個・大 16 個ずつ）
+- **キー**（2026-12-17 ユーザー依頼「この iPhone ウィジェット（Claude の Widgets「Keys 16」）のデザインでランチャーを」）：Parameter `キー` で、アプリ名なし・アイコンだけのキーキャップを枠いっぱいに並べる（中 4×2・大 4×4・特大 8×3、余白 10・間 8、角丸 14、地 #EDEDED／暗色 #1C1C1C、線画 #111111 の 28pt、赤いアプリ＝style accent だけ #C8141C の地に白）。黒地（invert）のアプリも灰色のキー。キーの大きさは実寸が取れないので `widgetBox` が画面の大きさから機種別の枠（4.8 の表）を選んで割り出す（DASHBOARD の枠ではその幅）。見出し（日付）は出さない。小はキー 1 つを枠いっぱいに。クリアではキーを半透明の文字色・線画を白に。▶ のプレビューは「見た目」（いつもの／キー）を選ぶ。収まりは機種の枠ちょうど（余裕 0pt）
 - 小は 1 か所しかタップできないので、**アプリ 1 個を大きく（アイコン 76pt）出し、タップでそのまま開く**（2026-10-06 ユーザー選択。以前はメニュー経由の 2 タップだった）。Parameter の数字でセットの何個目か（無ければ 1 個目、多すぎれば最後）。`&launch=menu` の一覧は ▶ の「アプリを開く」と古いウィジェット用に残してある。ロック画面は非対応の案内のみ
 - 並びは承認済みモック `design/nothing-white-v3.html` のアプリ 18 個。中の初期 8 個：CAL・TODO・NOTION・CLAUDE／STUDY・NOTES・MUSIC・CLOCK。アプリアイコンの方針どおり Notion と studymgr は黒地に白、Claude だけ赤
 - URL：`calshow:`（実行時に今日の秒数へ）、`x-apple-reminderkit://`、`notion://`、`claude://`、`goodnotes://`、`music://`、`clock-alarm://`、`photos-redirect://`、`App-prefs:`、`maps://`、`weather://`、`message://`、`x-apple-health://`、`itms-apps://`、`shareddocuments://`、`translate://`。**どれも実機未確認**。studymgr は `https://weekly-from3rd-party.github.io/StuMane/`（ユーザー確認済み）。丸ポップは URL が不明なので、ショートカット「丸ポップ」経由（`shortcuts://run-shortcut?name=`）

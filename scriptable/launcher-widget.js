@@ -41,6 +41,7 @@
      dark  … 暗色テーマ（文字が白。暗い壁紙向け）
      クリア      … ホーム画面の表示を「クリア」にしたとき用（薄い部分を濃く・文字を太く・画像を白に）
      日付なし    … 大・特大で上の日付（11.30 MON・APPS）を出さない（例：iPhone,クリア,日付なし）
+     キー      … キーキャップの格子（アプリ名なし・アイコンだけ・灰色の角丸キー・赤いアプリだけ赤いキー）
      透明  … 背景を透明に（設定方法は TODAY / TOMORROW と同じ）
      例）勉強,2　／　透明,生活
 
@@ -79,7 +80,7 @@ const DIR = "launcher";   // 透明背景の保存先フォルダ
 const PARAMS = String(args.widgetParameter || "")
   .split(/[,、，]/).map(s => s.trim()).filter(Boolean)
   .flatMap(t => {
-    const kw = x => /^(\d+|dark|light|透明|clear|クリア|glass|日付なし|nodate)$/i.test(x);
+    const kw = x => /^(\d+|dark|light|透明|clear|クリア|glass|日付なし|nodate|キー|keys)$/i.test(x);
     const w = t.split(/\s+/);
     return w.length > 1 && w.some(kw) ? [w.filter(x => !kw(x)).join(" ")].filter(Boolean).concat(w.filter(kw)) : [t];
   });
@@ -87,7 +88,10 @@ const THEME = PARAMS.map(p => p.toLowerCase()).find(p => p === "dark" || p === "
 const CLEAR = PARAMS.some(p => /^(透明|clear)$/i.test(p));
 const PAGE = Math.max(1, parseInt(PARAMS.find(p => /^\d+$/.test(p)) || "1", 10));
 // 数字・dark・透明 以外はセット名
-const SET_NAME = PARAMS.find(p => !/^\d+$/.test(p) && !/^(dark|light|透明|clear|クリア|glass|日付なし|nodate)$/i.test(p)) || "";
+const SET_NAME = PARAMS.find(p => !/^\d+$/.test(p) && !/^(dark|light|透明|clear|クリア|glass|日付なし|nodate|キー|keys)$/i.test(p)) || "";
+// 「キー」：キーキャップの格子（2026-12-17 ユーザー依頼。Claude の iPhone ウィジェット「Keys 16」のデザイン）。
+// アプリ名なし・アイコンだけ、薄い灰色の角丸キーを枠いっぱいに並べ、赤いアプリ（style accent）だけ赤いキー
+let KEYS = PARAMS.some(p => /^(キー|keys)$/i.test(p));   // ▶ のプレビューでは見た目を選ぶ
 const NO_DATE = PARAMS.some(p => /^(日付なし|nodate)$/i.test(p));   // 大・特大の日付の見出しを出さない（2026-12-02 ユーザー依頼）
 
 // ---------- 色（Nothing デザインテンプレ：白基調） ----------
@@ -172,6 +176,11 @@ async function makeWidget(family, setName) {
   }
   const per = g.cols * g.rows;
   if (family === "small") return small(w, set, now);
+  if (KEYS) {
+    const apps = set.apps.slice((PAGE - 1) * per, PAGE * per);
+    await loadIcons(apps);
+    return keysWidget(w, apps, family, g, now);
+  }
   const apps = set.apps.slice((PAGE - 1) * per, PAGE * per);
   await loadIcons(apps);
 
@@ -192,6 +201,70 @@ async function makeWidget(family, setName) {
   return w;
 }
 
+// ---------- キー（キーキャップの格子） ----------
+// キーの色：薄い灰色の地・黒に近い線画。赤いアプリは赤い地に白い線画。クリアでは地を半透明に・線画を白に
+const KEY = THEME === "dark"
+  ? { well: new Color("#1c1c1c"), icon: new Color("#f2f2f2"), red: new Color("#ff4a4a") }
+  : { well: new Color("#ededed"), icon: new Color("#111111"), red: new Color("#c8141c") };
+
+// ウィジェットの中の幅と高さ（実寸は取れないので、画面の大きさから機種を見て決める。DASHBOARD の枠ではその幅）
+function widgetBox(family) {
+  if (typeof __DASH__ !== "undefined" && __DASH__.width) return { w: __DASH__.width, h: family === "medium" ? 170 : 342 };
+  let z = { width: 393, height: 852 };
+  try { z = Device.screenSize(); } catch (e) { /* 既定のまま */ }
+  const short = Math.min(z.width, z.height), long = Math.max(z.width, z.height);
+  const t = Device.isPad() ? [155, 342, 342] : short >= 428 ? [170, 364, 382] : short >= 390 ? [158, 338, 354] : long >= 812 ? [155, 329, 345] : [148, 321, 324];
+  return { w: family === "small" ? t[0] : family === "extraLarge" ? 715 : t[1], h: family === "large" || family === "extraLarge" ? t[2] : t[0] };
+}
+
+function keysWidget(w, apps, family, g, now) {
+  const pad = 10, gap = 8;
+  const cols = family === "extraLarge" ? 8 : 4, rows = family === "medium" ? 2 : family === "extraLarge" ? 3 : 4;
+  const box = widgetBox(family);
+  const kw = Math.floor((box.w - pad * 2 - gap * (cols - 1)) / cols);
+  const kh = Math.floor((box.h - pad * 2 - gap * (rows - 1)) / rows);
+  w.setPadding(pad, pad, pad, pad);
+  if (!apps.length) {
+    addText(w, "アプリがありません（▶ →「アプリを編集」で追加）", sys(12), P.dim).lineLimit = 2;
+    return w;
+  }
+  const grid = vstack(w);
+  grid.spacing = gap;
+  for (let r = 0; r < rows && r * cols < apps.length; r++) {
+    const row = hstack(grid);
+    row.spacing = gap;
+    for (let c = 0; c < cols; c++) {
+      const app = apps[r * cols + c];
+      if (app) addKey(row, app, kw, kh, now);
+      else { const b = row.addStack(); b.size = new Size(kw, kh); }   // 空き（最後の段の位置をそろえる）
+    }
+  }
+  w.addSpacer();
+  return w;
+}
+
+function addKey(parent, app, kw, kh, now) {
+  const red = app.style === "accent";
+  const k = hstack(parent);
+  k.size = new Size(kw, kh);
+  k.cornerRadius = 14;
+  k.url = appUrl(app, now);
+  k.centerAlignContent();
+  const photo = app.image ? ICON_CACHE[app.image] : null;
+  if (photo) {
+    // 自分で選んだ画像：キーいっぱいに
+    const img = k.addImage(photo);
+    img.imageSize = new Size(kw, kh);
+    return;
+  }
+  k.backgroundColor = GLASS ? new Color(THEME === "dark" ? "#f2f2f2" : "#0d0d0d", red ? 0.5 : 0.18) : red ? KEY.red : KEY.well;
+  k.addSpacer();
+  const img = k.addImage(symbol(app.icon, 56));   // アイコン 28pt（線画の大きさは symbol の半分）
+  img.imageSize = new Size(28, 28);
+  img.tintColor = GLASS || red ? new Color("#ffffff") : KEY.icon;
+  k.addSpacer();
+}
+
 // 小：1 か所しかタップできないので、アプリ 1 個を大きく出してそのまま開く（2026-10-06 ユーザー選択）。
 // Parameter の数字でセットの何個目か（無ければ 1 個目）
 async function small(w, set, now) {
@@ -203,6 +276,13 @@ async function small(w, set, now) {
   }
   await loadIcons([app]);
   w.url = appUrl(app, now);
+  if (KEYS) {
+    // キー：小は 1 か所しかタップできないので、キー 1 つを枠いっぱいに
+    const b = widgetBox("small");
+    w.setPadding(10, 10, 10, 10);
+    addKey(w, app, b.w - 20, b.w - 20, now);
+    return w;
+  }
   w.addSpacer();
   addTile(w, app, { icon: 76, tileW: 120, label: 12 }, now, false);
   w.addSpacer();
@@ -1628,7 +1708,9 @@ if (typeof __DASH__ !== "undefined") {
     await setupClear();
   } else if (family) {
     // ▶ のプレビューには Parameter が渡らないので、セットが複数あれば選ぶ
-    const widget = await makeWidget(family, config.runsInApp ? await previewSetName() : SET_NAME);
+    const setForPreview = config.runsInApp ? await previewSetName() : SET_NAME;
+    if (config.runsInApp && family !== "small") KEYS = (await sheet("見た目", ["いつもの（アイコン＋名前）", "キー（アイコンだけのキーキャップ）"])) === 1;
+    const widget = await makeWidget(family, setForPreview);
     if (config.runsInApp) await preview(widget, family);
     else Script.setWidget(widget);
   }
