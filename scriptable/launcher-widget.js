@@ -232,7 +232,9 @@ async function makeWidget(family, setName) {
     w.backgroundColor = P.bg;
   }
   const now = new Date();
-  w.refreshAfterDate = new Date(dayStart(now, 1).getTime() + 60 * 1000);   // 日付の見出しのため
+  // 描き直し：日付の見出しのため日付が変わったら。update や編集で中身を変えても、iOS は次の描き直しまで前の絵を出すので、
+  // 1 時間ごとにも描き直す（2026-12-17 ユーザー指摘「アイコンの変更が反映されない」。前は 1 日 1 回だった）
+  w.refreshAfterDate = new Date(Math.min(dayStart(now, 1).getTime() + 60 * 1000, now.getTime() + 60 * 60 * 1000));
 
   const set = pickSet(await loadSets(), setName);
   let g = GRID[family] || GRID.medium;

@@ -424,6 +424,8 @@ const CASES = {
     check('LAUNCHER ドットアイコン：表示名が DOT ICONS にあるアプリ（CAL・TODO・NOTION…）はドット、無いもの（CLOCK）は線画のまま', dots.length === 7 && im(r.w).filter(i => i.symbol).map(i => i.symbol).join() === 'clock' && dots.every(i => i.imageSize.width === 38 && i.src.ops.length > 40), im(r.w).map(i => i.symbol || 'DOT').join());
   }
   check('LAUNCHER カレンダーは今日を開く', /^calshow:\d+$/.test(u[0]));
+  check('LAUNCHER 1 時間ごとに描き直す（日付が変わる前ならその時刻）', r.w.refreshAfterDate.getTime() === T(1, 11).getTime()
+    && (await run({ file: 'launcher-widget.js', family: 'medium', now: T(1, 23, 30) })).w.refreshAfterDate.getTime() === T(2, 0, 1).getTime(), String(r.w.refreshAfterDate));
   r = await run({ file: 'launcher-widget.js', family: 'large', now: T(1, 10) });
   check('LAUNCHER 大：16 個', urls(r.w).length === 16 && dump(r.w).includes('"APPS 16 · 1/2"'));
   r = await run({ file: 'launcher-widget.js', family: 'large', now: T(1, 10), param: '2' });
