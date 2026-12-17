@@ -14,15 +14,18 @@ class Font { constructor(n, s) { this.name = n; this.size = s; } }
 for (const n of ['systemFont', 'mediumSystemFont', 'semiboldSystemFont', 'boldSystemFont', 'regularMonospacedSystemFont', 'mediumMonospacedSystemFont', 'semiboldMonospacedSystemFont'])
   Font[n] = s => { if (!num(s)) throw new TypeError(n); return new Font(n, s); };
 class DrawContext {
+  rec(o) { if (!this.all) Object.defineProperty(this, 'all', { value: [] }); this.all.push(o); }
   setFillColor(c) { if (!(c instanceof Color)) throw new TypeError('fill'); this.fill = c; }
-  fillEllipse(r) { if (!(r instanceof Rect)) throw new TypeError('ellipse'); (this.ops = this.ops || []).push({ r, c: this.fill }); }
-  strokeEllipse(r) { if (!(r instanceof Rect)) throw new TypeError('strokeEllipse'); }
-  setStrokeColor(c) { if (!(c instanceof Color)) throw new TypeError('stroke'); }
-  setLineWidth(n) { if (!num(n)) throw new TypeError('lineWidth'); }
+  fillEllipse(r) { if (!(r instanceof Rect)) throw new TypeError('ellipse'); (this.ops = this.ops || []).push({ r, c: this.fill }); this.rec({ t: 'fe', r, c: this.fill }); }
+  fillRect(r) { if (!(r instanceof Rect)) throw new TypeError('fillRect'); (this.ops = this.ops || []).push({ r, c: this.fill }); this.rec({ t: 'fr', r, c: this.fill }); }
+  strokeEllipse(r) { if (!(r instanceof Rect)) throw new TypeError('strokeEllipse'); this.rec({ t: 'se', r, c: this.strokeC, lw: this.lw || 1 }); }
+  setStrokeColor(c) { if (!(c instanceof Color)) throw new TypeError('stroke'); this.strokeC = c; }
+  setLineWidth(n) { if (!num(n)) throw new TypeError('lineWidth'); this.lw = n; }
   drawImageInRect(img, r) { if (!img || !img.__img || !(r instanceof Rect)) throw new TypeError('drawImageInRect'); this.drawn = { img, pt: new Point(r.x, r.y) }; }
   drawImageAtPoint(img, pt) { if (!img || !img.__img || !(pt instanceof Point)) throw new TypeError('drawImage'); this.drawn = { img, pt }; }
   getImage() { if (!(this.size instanceof Size)) throw new TypeError('dc.size');
-    return { __img: true, size: this.size, ops: this.ops || [], crop: this.drawn ? { src: this.drawn.img.name, x: -this.drawn.pt.x, y: -this.drawn.pt.y, w: this.size.width, h: this.size.height } : null }; }
+    const img = { __img: true, size: this.size, ops: this.ops || [], crop: this.drawn ? { src: this.drawn.img.name, x: -this.drawn.pt.x, y: -this.drawn.pt.y, w: this.size.width, h: this.size.height } : null };
+    Object.defineProperty(img, 'draw', { value: (this.all || []).slice() }); return img; }
 }
 class WidgetText { constructor(t) { if (typeof t !== 'string') throw new TypeError('addText(' + typeof t + ')'); this.kind = 'text'; this.text = t; } }
 class WidgetDate { constructor(d) { if (!(d instanceof Date)) throw new TypeError('addDate'); this.kind = 'date'; this.date = d; }
@@ -36,7 +39,8 @@ class SFSymbol { static named(n) { if (typeof n !== 'string' || !n) throw new Ty
 SF_WEIGHTS.forEach(w => { SFSymbol.prototype['apply' + w + 'Weight'] = function () {}; });
 class WidgetStack {
   constructor() { this.kind = 'stack'; this.dir = 'h'; this.children = []; }
-  layoutHorizontally() { this.dir = 'h'; } layoutVertically() { this.dir = 'v'; } topAlignContent() {} centerAlignContent() {} bottomAlignContent() {}
+  layoutHorizontally() { this.dir = 'h'; } layoutVertically() { this.dir = 'v'; }
+  topAlignContent() { Object.defineProperty(this, 'al', { value: 'top', configurable: true }); } centerAlignContent() { Object.defineProperty(this, 'al', { value: 'center', configurable: true }); } bottomAlignContent() { Object.defineProperty(this, 'al', { value: 'bottom', configurable: true }); }
   setPadding(...a) { if (a.length !== 4 || !a.every(num)) throw new TypeError('setPadding'); this.padding = a; }
   addText(t) { const x = new WidgetText(t); this.children.push(x); return x; }
   addImage(i) { const x = new WidgetImage(i); this.children.push(x); return x; }
@@ -161,7 +165,7 @@ async function run(o) {
     Script: { setWidget(w) { setW = w; }, complete() { log.push('complete'); }, setShortcutOutput(v) { log.push('output ' + JSON.stringify(v)); } },
     config: { runsInApp: !!o.app, runsInWidget: !o.app && o.shortcut === undefined, runsWithSiri: false, widgetFamily: o.app || o.shortcut !== undefined ? null : o.family },
     args: { widgetParameter: o.param || null, queryParameters: o.query || {}, shortcutParameter: o.shortcut === undefined ? null : o.shortcut },
-    Device: { isPad: () => !!o.pad, screenSize: () => new Size(scr[0], scr[1]) } });
+    Device: { isPad: () => !!o.pad, screenSize: () => new Size(scr[0], scr[1]), screenScale: () => (o.pad ? 2 : 3) } });
   await vm.runInContext('(async () => {\n' + SRC(o.file) + '\n})()', ctx, { filename: o.file || 'widget.js' });
   const w = setW || (o.app || o.shortcut !== undefined ? null : made);
   return { w, log, errs: w ? validate(w) : [] };
