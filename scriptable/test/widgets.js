@@ -101,17 +101,17 @@ const CASES = {
     {
       const lg = async param => dump((await run({ file: 'launcher-widget.js', family: 'large', now: T(0, 10), param })).w);
       const a = await lg('iPhone,クリア'), b = await lg('iPhone,クリア,日付なし'), c = await lg('iPhone 日付なし');
-      check('LAUNCHER Parameter「日付なし」で大の日付の見出しを出さない（セット名・クリアと組み合わせ可）', a.includes('"APPS"') && !b.includes('"APPS"') && !b.includes('[DOT') && b.includes('BBB') && c.includes('BBB') && !c.includes('"APPS"'));
+      check('LAUNCHER Parameter「日付なし」で大の日付の見出しを出さない（セット名・クリアと組み合わせ可）', a.includes('"APPS 1"') && !b.includes('"APPS') && !b.includes('[DOT') && b.includes('BBB') && c.includes('BBB') && !c.includes('"APPS'));
     }
     {
       const saved = FILES.get('/icloud/launcher/sets.json');
       FILES.delete('/icloud/launcher/sets.json');
       const kr = await run({ file: 'launcher-widget.js', family: 'large', pad: true, now: T(0, 10), param: 'キー' });
       const kt = dump(kr.w);
-      const keys = kt.match(/H 74x74 bg#(ededed|c8141c) → /g) || [];
-      check('LAUNCHER キー：大は 4×4 のキー（名前なし・赤いアプリだけ赤）・キーごとにタップ', !kr.errs.length && keys.length === 16 && keys.filter(k => k.includes('c8141c')).length === 1 && !kt.includes('"CAL"') && !kt.includes('"APPS') && (kt.match(/\[DOT 30\.0x30\]/g) || []).length === 10, keys.length + ' ' + (kr.errs[0] || ''));
+      const keys = kt.match(/H 74x74 bg#(efefef|d71921) → /g) || [];
+      check('LAUNCHER キー：大は 4×4 のキー（名前なし・赤いアプリだけ赤）・キーごとにタップ', !kr.errs.length && keys.length === 16 && keys.filter(k => k.includes('d71921')).length === 1 && !kt.includes('"CAL"') && !kt.includes('"APPS') && (kt.match(/\[DOT 30\.0x30\]/g) || []).length === 10, keys.length + ' ' + (kr.errs[0] || ''));
       const kc = dump((await run({ file: 'launcher-widget.js', family: 'medium', pad: true, now: T(0, 10), param: 'キー,クリア' })).w);
-      check('LAUNCHER キー・クリア：キーは半透明・線画は白', !kc.includes('#ededed') && !kc.includes('#c8141c') && kc.includes('#ffffff') && (kc.match(/→ /g) || []).length === 8);
+      check('LAUNCHER キー・クリア：キーは半透明・線画は白', !kc.includes('#efefef') && !kc.includes('#d71921') && kc.includes('#ffffff') && (kc.match(/→ /g) || []).length === 8);
       const pv = await run({ file: 'launcher-widget.js', app: true, pad: true, now: T(0, 10), sheets: [4, 1] });
       check('LAUNCHER ▶ のプレビューで見た目（いつもの／キー）を選べる', pv.log.some(l => l.startsWith('sheet「見た目」')) && pv.log.includes('presentLarge'), pv.log.join(' | '));
       FILES.set('/icloud/launcher/sets.json', saved);
@@ -399,14 +399,15 @@ const CASES = {
   t = dump(r.w);
   {
     const im = n => n.kind === 'image' ? [n] : (n.children || []).flatMap(im);
-    const reds = im(r.w).filter(i => (i.src.ops || []).some(o => o.c.hex === '#ff3b30'));
-    check('LAUNCHER Notion・STUDY は黒地、赤は Claude だけ（ドットアイコンの点も赤）', (t.match(/bg#0d0d0d\n/g) || []).length === 2 && (t.match(/#ff3b30/g) || []).length === 1 && /"CLAUDE"  <mediumMono [\d.]+ #ff3b30>/.test(t) && reds.length === 1 && reds[0].imageSize.width === 38);
+    const claude = r.w.children[0].children[0].children.find(c => c.url === 'claude://');   // 1 段目の CLAUDE
+    check('LAUNCHER V2：タイルは灰色（黒地なし）、赤は Claude のタイルだけ（白い点・ラベルは灰色）', (t.match(/bg#efefef/g) || []).length === 7 && (t.match(/bg#d71921/g) || []).length === 1 && !t.includes('bg#111111')
+      && dump(claude).includes('bg#d71921') && im(claude)[0].src.ops.some(o => o.c.hex === '#ffffff') && /"CLAUDE"  <mediumMono [\d.]+ #444444>/.test(t), t.slice(0, 300));
     const dots = im(r.w).filter(i => !i.symbol);
     check('LAUNCHER ドットアイコン：表示名が DOT ICONS にあるアプリ（CAL・TODO・NOTION…）はドット、無いもの（CLOCK）は線画のまま', dots.length === 7 && im(r.w).filter(i => i.symbol).map(i => i.symbol).join() === 'clock' && dots.every(i => i.imageSize.width === 38 && i.src.ops.length > 40), im(r.w).map(i => i.symbol || 'DOT').join());
   }
   check('LAUNCHER カレンダーは今日を開く', /^calshow:\d+$/.test(u[0]));
   r = await run({ file: 'launcher-widget.js', family: 'large', now: T(1, 10) });
-  check('LAUNCHER 大：16 個', urls(r.w).length === 16 && dump(r.w).includes('"APPS 1/2"'));
+  check('LAUNCHER 大：16 個', urls(r.w).length === 16 && dump(r.w).includes('"APPS 16 · 1/2"'));
   r = await run({ file: 'launcher-widget.js', family: 'large', now: T(1, 10), param: '2' });
   check('LAUNCHER Parameter 2 で 2 ページ目（残り 2 個）', urls(r.w).join(' ') === 'shareddocuments:// translate://');
   r = await run({ file: 'launcher-widget.js', family: 'extraLarge', pad: true, now: T(1, 10) });

@@ -30,7 +30,7 @@
        label … 表示名（英大文字 6 文字程度まで）
        icon  … SF Symbols の名前（「SF Symbols」アプリで探せます）
        url   … 開く URL（"calshow:" はカレンダーの今日）
-       style … "invert"（黒地に白）/ "accent"（赤）/ 省略（白地に黒）
+       style … "accent"（赤い地に白。赤は 1 つだけ）/ 省略（灰色の地に黒）。"invert"（黒地）は V2 から灰色と同じ
        image … 自分で選んだ画像（▶ →「アプリを編集」→ アイコン →「写真から選ぶ」で入る）
      URL で開けないアプリは、ショートカットアプリで「App を開く」だけの
      ショートカットを作り、url を "shortcuts://run-shortcut?name=名前" にします。
@@ -94,17 +94,17 @@ const SET_NAME = PARAMS.find(p => !/^\d+$/.test(p) && !/^(dark|light|透明|clea
 let KEYS = PARAMS.some(p => /^(キー|keys)$/i.test(p));   // ▶ のプレビューでは見た目を選ぶ
 const NO_DATE = PARAMS.some(p => /^(日付なし|nodate)$/i.test(p));   // 大・特大の日付の見出しを出さない（2026-12-02 ユーザー依頼）
 
-// ---------- 色（Nothing デザインテンプレ：白基調） ----------
+// ---------- 色（NOTHING.SYSTEM V2：白・インク・赤 1 つ。2026-12-17 ユーザー依頼「このデザインで新調」） ----------
 const PALETTES = {
   light: {
-    bg: new Color("#ffffff"), ink: new Color("#0d0d0d"), dim: new Color("#5c5c59"),
-    faint: new Color("#0d0d0d", 0.5), rule: new Color("#0d0d0d", 0.16),
-    ghost: new Color("#0d0d0d", 0.08), accent: new Color("#ff3b30"),
+    bg: new Color("#ffffff"), ink: new Color("#111111"), dim: new Color("#666666"),
+    faint: new Color("#999999"), line: new Color("#dddddd"),
+    ghost: new Color("#e4e4e4"), accent: new Color("#d71921"),
   },
   dark: {
-    bg: new Color("#0f0f0f"), ink: new Color("#f2f2f2"), dim: new Color("#a8a8a5"),
-    faint: new Color("#f2f2f2", 0.5), rule: new Color("#ffffff", 0.18),
-    ghost: new Color("#ffffff", 0.08), accent: new Color("#ff3b30"),
+    bg: new Color("#0f0f0f"), ink: new Color("#f2f2f2"), dim: new Color("#9a9a9a"),
+    faint: new Color("#6e6e6e"), line: new Color("#3a3a3a"),
+    ghost: new Color("#2a2a2a"), accent: new Color("#d71921"),
   },
 };
 // Parameter「クリア」：iOS のホーム画面「クリア」表示向け。色が消えて不透明度だけで描かれるので、
@@ -113,12 +113,17 @@ const GLASS = PARAMS.some(p => /^(クリア|glass)$/i.test(p));
 const P = (() => {
   const base = PALETTES[THEME] || PALETTES.light;
   if (!GLASS) return base;
-  const ink = THEME === "dark" ? "#f2f2f2" : "#0d0d0d";
-  return Object.assign({}, base, { faint: new Color(ink, 0.85), rule: new Color(ink, 0.5), ghost: new Color(ink, 0.3), accent: new Color(ink) });
+  const ink = THEME === "dark" ? "#f2f2f2" : "#111111";
+  return Object.assign({}, base, { faint: new Color(ink, 0.85), line: new Color(ink, 0.5), ghost: new Color(ink, 0.3), accent: new Color(ink) });
 })();
 
 // クリア表示では画像（ドット・線画）は明るさで描かれ、暗い色は消えてしまう。画像の色だけ白に置き換える
 function imgColor(c) { return GLASS ? new Color("#ffffff", c.alpha) : c; }
+
+// タイル（V2・PDF「06 — LAUNCHER · L」）：薄い灰色の地。黒地（invert）はやめて全部灰色、赤いアプリ（accent）だけ赤い地に白。
+// クリアでは地を半透明の文字色に（キーと同じ）
+const TILE = GLASS ? new Color(THEME === "dark" ? "#f2f2f2" : "#111111", 0.18) : new Color(THEME === "dark" ? "#1c1c1c" : "#efefef");
+const LABEL = THEME === "dark" ? new Color("#b5b5b5") : new Color("#444444");
 
 const WEEK = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
@@ -130,21 +135,23 @@ const GRID = {
   extraLarge: { cols: 8, rows: 3, icon: 48, tileW: 76, label: 10.5, gap: 12 },
 };
 
-// 5×7 ドットマトリクス（数字と記号）
+// 5×7 のドット文字（V2：Doto に似せた四角いドット。消えている点は描かない。数字は PDF の形を写した）
+// 「.」「:」は 2×2 の四角（PDF は＋の形だったが、ユーザーの指定で四角に。2026-12-17）。両側に 1 列ずつ空けて数字と離す
 const GLYPHS = {
-  "0": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
-  "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-  "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
-  "3": ["01110", "10001", "00001", "00110", "00001", "10001", "01110"],
+  "0": ["00100", "01010", "10001", "10001", "10001", "01010", "00100"],
+  "1": ["00100", "01100", "10100", "00100", "00100", "00100", "11111"],
+  "2": ["01110", "10001", "00001", "00110", "01000", "10000", "11111"],
+  "3": ["11111", "00001", "00010", "00110", "00001", "10001", "01110"],
   "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-  "5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+  "5": ["11111", "10000", "10110", "11001", "00001", "10001", "01110"],
   "6": ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
-  "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+  "7": ["11111", "00001", "00010", "00010", "00100", "01000", "01000"],
   "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
   "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
-  ":": ["0", "0", "1", "0", "1", "0", "0"],
-  ".": ["0", "0", "0", "0", "0", "0", "1"],
-  "-": ["000", "000", "000", "111", "000", "000", "000"],
+  "/": ["00001", "00001", "00010", "00100", "01000", "10000", "10000"],
+  ":": ["0000", "0110", "0110", "0000", "0110", "0110", "0000"],
+  ".": ["0000", "0000", "0000", "0000", "0000", "0110", "0110"],
+  "-": ["00000", "00000", "00000", "01110", "00000", "00000", "00000"],
 };
 
 // ============================================================
@@ -190,7 +197,7 @@ async function makeWidget(family, setName) {
     if (NO_DATE) {
       w.addSpacer();   // 見出しの代わりに、タイルを上下の真ん中へ
     } else {
-      header(w, now, family === "large" ? 26 : 24, set);
+      header(w, now, family === "large" ? 26 : 24, set, g.cols * g.rows);
       w.addSpacer(12);
     }
   } else {
@@ -205,17 +212,7 @@ async function makeWidget(family, setName) {
 // キーの色：薄い灰色の地・黒に近い線画。赤いアプリは赤い地に白い線画。クリアでは地を半透明に・線画を白に
 const KEY = THEME === "dark"
   ? { well: new Color("#1c1c1c"), icon: new Color("#f2f2f2"), red: new Color("#ff4a4a") }
-  : { well: new Color("#ededed"), icon: new Color("#111111"), red: new Color("#c8141c") };
-
-// ウィジェットの中の幅と高さ（実寸は取れないので、画面の大きさから機種を見て決める。DASHBOARD の枠ではその幅）
-function widgetBox(family) {
-  if (typeof __DASH__ !== "undefined" && __DASH__.width) return { w: __DASH__.width, h: family === "medium" ? 170 : 342 };
-  let z = { width: 393, height: 852 };
-  try { z = Device.screenSize(); } catch (e) { /* 既定のまま */ }
-  const short = Math.min(z.width, z.height), long = Math.max(z.width, z.height);
-  const t = Device.isPad() ? [155, 342, 342] : short >= 428 ? [170, 364, 382] : short >= 390 ? [158, 338, 354] : long >= 812 ? [155, 329, 345] : [148, 321, 324];
-  return { w: family === "small" ? t[0] : family === "extraLarge" ? 715 : t[1], h: family === "large" || family === "extraLarge" ? t[2] : t[0] };
-}
+  : { well: new Color("#efefef"), icon: new Color("#111111"), red: new Color("#d71921") };
 
 function keysWidget(w, apps, family, g, now) {
   const pad = 10, gap = 8;
@@ -296,15 +293,16 @@ async function small(w, set, now) {
   return w;
 }
 
-function header(w, now, dots, set) {
+// 見出し（PDF）：ドットの MM.DD・曜日 …… APPS 16（このページのアプリの数。ページが複数なら 1/2 も）
+function header(w, now, dots, set, per) {
   const h = hstack(w);
-  h.centerAlignContent();
+  h.bottomAlignContent();
   addDots(h, md(now), dots, P.ink);
-  h.addSpacer(10);
-  addText(h, WEEK[now.getDay()], mono(11, "semibold"), P.ink);
+  hgap(h, 10);
+  addText(h, WEEK[now.getDay()], mono(11.5, "semibold"), P.ink);
   h.addSpacer();
-  const pages = Math.ceil(set.apps.length / (GRID.large.cols * GRID.large.rows));
-  addText(h, pages > 1 ? "APPS " + PAGE + "/" + pages : "APPS", mono(10.5), P.faint);
+  const pages = Math.ceil(set.apps.length / per), n = set.apps.slice((PAGE - 1) * per, PAGE * per).length;
+  addText(h, "APPS " + n + (pages > 1 ? " · " + PAGE + "/" + pages : ""), mono(10.5), P.dim);
 }
 
 // タイルを cols 列に並べる。tap = タイルごとに開く先を持たせる
@@ -345,28 +343,28 @@ function addTile(parent, app, g, now, tap) {
     const img = tile.addImage(photo);
     img.imageSize = new Size(g.icon, g.icon);
   } else if (key) {
-    // ドットアイコン：タイルと同じ大きさの画像（余白と消灯ドットは画像の中）。地の色は線画と同じ（黒地は消灯ドットを白の 12%）
-    const inv = app.style === "invert" && !GLASS;
-    tile.backgroundColor = inv ? P.ink : P.ghost;
-    const on = imgColor(inv ? P.bg : app.style === "accent" ? P.accent : P.ink);
-    const off = imgColor(inv ? new Color(P.bg.hex, 0.12) : P.ghost);
+    // ドットアイコン：タイルと同じ大きさの画像（余白と消灯ドットは画像の中）。赤いアプリは赤い地に白い点
+    const red = app.style === "accent" && !GLASS;
+    tile.backgroundColor = red ? P.accent : TILE;
+    const on = red ? Color.white() : imgColor(P.ink);
+    const off = red ? new Color("#ffffff", 0.16) : imgColor(GLASS ? P.ghost : THEME === "dark" ? new Color("#2c2c2c") : new Color("#e2e2e2"));
     const img = tile.addImage(dotIcon(DOT_ICONS[key], g.icon, on, off));
     img.imageSize = new Size(g.icon, g.icon);
   } else {
-    // クリア：黒地のタイルは白一色になり線画が消えるので、ほかと同じ薄い地＋白い線画に
-    const inv = app.style === "invert" && !GLASS;
-    tile.backgroundColor = inv ? P.ink : P.ghost;
+    // 線画（SF Symbols）：灰色の地に黒い線画。赤いアプリは赤い地に白い線画
+    const red = app.style === "accent" && !GLASS;
+    tile.backgroundColor = red ? P.accent : TILE;
     tile.addSpacer();
     const img = tile.addImage(symbol(app.icon, g.icon));
     const s = Math.round(g.icon * 0.5);
     img.imageSize = new Size(s, s);
-    img.tintColor = imgColor(inv ? P.bg : app.style === "accent" ? P.accent : P.ink);
+    img.tintColor = red ? Color.white() : imgColor(P.ink);
     tile.addSpacer();
   }
   top.addSpacer();
   t.addSpacer(4);
   const l = centerLine(t, String(app.label || ""), mono(g.label, "medium"));
-  l.textColor = app.style === "accent" ? P.accent : P.dim;
+  l.textColor = LABEL;
   l.minimumScaleFactor = 0.7;
 }
 
@@ -1310,7 +1308,7 @@ function appCells(row, app, textWeight) {
   const img = row.addImage(key ? dotIcon(DOT_ICONS[key], 44, app.style === "accent" ? UI.accent : UI.ink, new Color("#0d0d0d", 0.08))
     : app.image && ICON_CACHE[app.image] ? ICON_CACHE[app.image] : symbol(app.icon, 44));
   img.widthWeight = 12;
-  const note = (key ? "・ドット" : app.image ? "・自分の画像" : "") + (app.style === "invert" ? "・黒地" : app.style === "accent" ? "・赤" : "");
+  const note = (key ? "・ドット" : app.image ? "・自分の画像" : "") + (app.style === "accent" ? "・赤" : "");
   const t = row.addText(app.label, appName(app) + note);
   t.widthWeight = textWeight;
   t.titleFont = Font.semiboldMonospacedSystemFont(15);
@@ -1382,7 +1380,7 @@ function reorderHtml(name, apps) {
     + '.t{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;touch-action:pan-y}'
     + '.ic{width:58px;height:58px;border-radius:16px;background:#0d0d0d14;display:flex;align-items:center;justify-content:center;font:600 15px ui-monospace,monospace;overflow:hidden}'
     + '.ic img{width:100%;height:100%;object-fit:cover}'
-    + '.inv .ic{background:#0d0d0d;color:#fff}.acc .ic{color:#ff3b30}.acc .lb{color:#ff3b30}'
+    + '.acc .ic{background:#d71921;color:#fff}'
     + '.lb{margin-top:5px;font:500 11px ui-monospace,monospace;color:#5c5c59}'
     + '.nm{font-size:10px;color:#0d0d0d73;width:100%;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}'
     + '.t.pg::before{content:attr(data-pg);position:absolute;top:-17px;left:0;font:500 10px ui-monospace,monospace;color:#0d0d0d73;white-space:nowrap}'
@@ -1841,75 +1839,79 @@ async function askIcon(app) {
 }
 
 async function askStyle(current) {
-  const k = await sheet("色", ["白地に黒（ふつう）", "黒地に白", "赤（強調は 1 つだけがおすすめ）"]);
+  const k = await sheet("色", ["ふつう（灰色の地に黒）", "赤（赤い地に白。強調は 1 つだけがおすすめ）"]);
   if (k < 0) return current;
-  return [undefined, "invert", "accent"][k];
+  return [undefined, "accent"][k];
 }
 
 // ============================================================
 // 描画・小道具
 // ============================================================
-function dotMatrix(text, height, color, ghost) {
+// ドット文字の画像。点は四角（間を 14% あける）で、画面の画素にそろえてにじませない（V2）
+function dotMatrix(text, height, color) {
   const glyphs = String(text).split("").map(c => GLYPHS[c] || GLYPHS["-"]);
-  const pitch = height / 7;
+  let scale = 3;
+  try { scale = Device.screenScale() || 3; } catch (e) { /* 既定のまま */ }
+  const px = Math.max(2, Math.round(height / 7 * scale));      // 1 マスの画素数
+  const pitch = px / scale, dot = (px - Math.max(1, Math.round(px * 0.14))) / scale;
+  const rows = Math.max(...glyphs.map(g => g.length));
   const cols = glyphs.reduce((n, g) => n + g[0].length, 0) + glyphs.length - 1;
-  const size = new Size(cols * pitch, height);
+  const size = new Size(cols * pitch, rows * pitch);
   const dc = new DrawContext();
   dc.size = size;
   dc.opaque = false;
   dc.respectScreenScale = true;
-  const d = pitch * 0.8, off = (pitch - d) / 2;
-  const dot = (c, r, col) => {
-    dc.setFillColor(imgColor(col));
-    dc.fillEllipse(new Rect(c * pitch + off, r * pitch + off, d, d));
-  };
+  dc.setFillColor(imgColor(color));
   let x = 0;
-  glyphs.forEach((g, gi) => {
-    const gw = g[0].length;
-    for (let r = 0; r < 7; r++) {
-      for (let c = 0; c < gw; c++) {
-        if (g[r][c] === "1") dot(x + c, r, color);
-        else if (ghost) dot(x + c, r, ghost);
-      }
-    }
-    x += gw;
-    if (gi < glyphs.length - 1) {
-      if (ghost) for (let r = 0; r < 7; r++) dot(x, r, ghost);
-      x += 1;
-    }
+  glyphs.forEach(g => {
+    g.forEach((line, r) => {
+      for (let c = 0; c < line.length; c++) if (line[c] === "1") dc.fillRect(new Rect((x + c) * pitch, r * pitch, dot, dot));
+    });
+    x += g[0].length + 1;
   });
   return { image: dc.getImage(), size };
 }
 
+// ドット文字の幅（高さ h のとき）
+function dotsWidth(text, h) {
+  const glyphs = String(text).split("").map(c => GLYPHS[c] || GLYPHS["-"]);
+  return (glyphs.reduce((n, g) => n + g[0].length, 0) + glyphs.length - 1) * h / 7;
+}
+
 function addDots(parent, text, height, color) {
-  const d = dotMatrix(text, height, color, P.ghost);
+  const d = dotMatrix(text, height, color);
   const img = parent.addImage(d.image);
   img.imageSize = d.size;
   return img;
 }
 
-// 点の列：1=点灯 / 0=消灯 / "a"=赤 / "r"=輪 / "R"=赤い輪
-function addDotRow(parent, states, pitch) {
-  const size = new Size(states.length * pitch, pitch);
+// 点の格子（cols 列）・点の列。1＝済み（黒）／0＝これから（薄いグレー）／"a"＝目標（赤い点）／"r"＝灰色の輪／
+// "R"＝今（赤い輪と赤い点）／"K"＝今・済み（赤い輪と黒い点）。クリアでは赤が消えるので、目標は白抜きの輪
+function addDotGrid(parent, states, cols, pitch) {
+  const rows = Math.ceil(states.length / cols), wcols = Math.min(cols, states.length);
+  const size = new Size(wcols * pitch, rows * pitch);
   const dc = new DrawContext();
   dc.size = size;
   dc.opaque = false;
   dc.respectScreenScale = true;
-  const d = pitch * 0.72, off = (pitch - d) / 2, lw = Math.max(1, pitch * 0.12);
-  dc.setLineWidth(lw);
-  states.forEach((s, i) => {
-    if (s === "r" || s === "R") {
-      dc.setStrokeColor(imgColor(s === "R" ? P.accent : P.ink));
-      dc.strokeEllipse(new Rect(i * pitch + off + lw / 2, off + lw / 2, d - lw, d - lw));
-    } else {
-      dc.setFillColor(imgColor(s === 1 ? P.ink : s === "a" ? P.accent : P.ghost));
-      dc.fillEllipse(new Rect(i * pitch + off, off, d, d));
-    }
+  const d = pitch * 0.66, lw = Math.max(1, pitch * 0.09), ring = pitch * 0.94 - lw;
+  const disc = (cx, cy, dia, c) => { dc.setFillColor(imgColor(c)); dc.fillEllipse(new Rect(cx - dia / 2, cy - dia / 2, dia, dia)); };
+  const circle = (cx, cy, c) => { dc.setStrokeColor(imgColor(c)); dc.setLineWidth(lw); dc.strokeEllipse(new Rect(cx - ring / 2, cy - ring / 2, ring, ring)); };
+  states.forEach((st, i) => {
+    const cx = (i % cols + 0.5) * pitch, cy = (Math.floor(i / cols) + 0.5) * pitch;
+    if (st === 1) disc(cx, cy, d, P.ink);
+    else if (st === "a") { if (GLASS) circle(cx, cy, P.ink); else disc(cx, cy, d, P.accent); }
+    else if (st === "r") circle(cx, cy, P.faint);
+    else if (st === "R") { circle(cx, cy, P.accent); disc(cx, cy, d * 0.78, P.accent); }
+    else if (st === "K") { circle(cx, cy, P.accent); disc(cx, cy, d * 0.78, P.ink); }
+    else disc(cx, cy, d, P.ghost);
   });
   const img = parent.addImage(dc.getImage());
   img.imageSize = size;
   return img;
 }
+
+function addDotRow(parent, states, pitch) { return addDotGrid(parent, states, states.length, pitch); }
 
 function addText(parent, str, font, color) {
   const t = parent.addText(String(str));
@@ -1930,16 +1932,61 @@ function fixedText(parent, str, font, color, width) {
 
 function addNote(parent, text, indent, font, color) {
   const s = hstack(parent);
-  if (indent) s.addSpacer(indent);
+  if (indent) hgap(s, indent);
   addText(s, text, font, color);
   s.addSpacer();
 }
 
-function addRule(parent) {
+// 点線（区切り。PDF のルール 05）。ウィジェットの実寸は取れないので、長さは枠の大きさ（widgetBox）から割り出して渡す
+function dashImage(len, vertical) {
+  const t = GLASS ? 1.5 : 1, dash = 2, gap = 2;
+  const dc = new DrawContext();
+  dc.size = vertical ? new Size(t, len) : new Size(len, t);
+  dc.opaque = false;
+  dc.respectScreenScale = true;
+  dc.setFillColor(imgColor(P.line));
+  for (let a = 0; a < len - 0.5; a += dash + gap) {
+    const l = Math.min(dash, len - a);
+    dc.fillRect(vertical ? new Rect(0, a, t, l) : new Rect(a, 0, l, t));
+  }
+  return { image: dc.getImage(), size: dc.size };
+}
+
+function addDashRule(parent, width) {
+  const d = dashImage(Math.max(1, Math.floor(width) - 1), false);
+  const img = parent.addImage(d.image);
+  img.imageSize = d.size;
+  return img;
+}
+
+function addDashRuleV(parent, height) {
+  const d = dashImage(Math.max(1, Math.floor(height)), true);
+  const img = parent.addImage(d.image);
+  img.imageSize = d.size;
+  return img;
+}
+
+// 横の固定の間（固定スペーサーは高さの見積もりで高さとして数えられるので、幅だけの空スタックを使う）
+function hgap(parent, w) {
+  const g = parent.addStack();
+  g.size = new Size(w, 0);
+  return g;
+}
+
+function rightLine(parent, add) {
   const r = hstack(parent);
-  r.size = new Size(0, GLASS ? 1.5 : 1);
-  r.backgroundColor = P.rule;
   r.addSpacer();
+  return add(r);
+}
+
+// ウィジェットの枠の大きさ（実寸は取れないので、画面の大きさから機種別の表で選ぶ。DASHBOARD の枠ではその幅）
+function widgetBox(family) {
+  if (typeof __DASH__ !== "undefined" && __DASH__.width) return { w: __DASH__.width, h: family === "medium" || family === "small" ? 170 : 342 };
+  let z = { width: 393, height: 852 }, pad = false;
+  try { z = Device.screenSize(); pad = Device.isPad(); } catch (e) { /* 既定のまま */ }
+  const short = Math.min(z.width, z.height), long = Math.max(z.width, z.height);
+  const t = pad ? [155, 342, 342] : short >= 428 ? [170, 364, 382] : short >= 390 ? [158, 338, 354] : long >= 812 ? [155, 329, 345] : [148, 321, 324];
+  return { w: family === "small" ? t[0] : family === "extraLarge" ? 715 : t[1], h: family === "large" || family === "extraLarge" ? t[2] : t[0] };
 }
 
 function leftLine(parent, add) {
