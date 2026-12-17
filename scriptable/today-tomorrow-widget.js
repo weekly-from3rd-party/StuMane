@@ -111,8 +111,8 @@ function isPad() {
   }
 }
 
-// 5×7 のドット文字（V2：Doto に似せた四角いドット。消えている点は描かない。PDF の形を写した）
-// 「.」「:」は ＋ の形で、8 段目（数字の下）まではみ出す
+// 5×7 のドット文字（V2：Doto に似せた四角いドット。消えている点は描かない。数字は PDF の形を写した）
+// 「.」「:」は 2×2 の四角（PDF は＋の形だったが、ユーザーの指定で四角に。2026-12-17）。両側に 1 列ずつ空けて数字と離す
 const GLYPHS = {
   "0": ["00100", "01010", "10001", "10001", "10001", "01010", "00100"],
   "1": ["00100", "01100", "10100", "00100", "00100", "00100", "11111"],
@@ -125,8 +125,8 @@ const GLYPHS = {
   "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
   "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
   "/": ["00001", "00001", "00010", "00100", "01000", "10000", "10000"],
-  ":": ["00000", "00100", "01110", "00100", "00000", "00100", "01110", "00100"],
-  ".": ["00000", "00000", "00000", "00000", "00000", "00100", "01110", "00100"],
+  ":": ["0000", "0110", "0110", "0000", "0110", "0110", "0000"],
+  ".": ["0000", "0000", "0000", "0000", "0000", "0110", "0110"],
   "-": ["00000", "00000", "00000", "01110", "00000", "00000", "00000"],
 };
 
@@ -273,18 +273,18 @@ function buildLarge(w, D) {
   w.addSpacer();
 }
 
-// 見出し：ドットの MM.DD ／ 右に曜日（太字）と予定の数。高さ（「.」のはみ出しを含む）を返す
+// 見出し：ドットの MM.DD ／ 右に曜日（太字）と予定の数。高さを返す
 function addDateHead(parent, d, count, size) {
   const h = hstack(parent);
   h.topAlignContent();
-  addDots(h, md(d), size, P.ink);
+  const img = addDots(h, md(d), size, P.ink);
   h.addSpacer();
   const r = vstack(h);
   r.size = new Size(0, size);           // 数字の高さに合わせて、曜日は上・件数は下
   rightLine(r, x => addText(x, WEEK[d.getDay()], mono(11.5, "semibold"), P.ink));
   r.addSpacer();
   rightLine(r, x => addText(x, count ? count + (count === 1 ? " EVENT" : " EVENTS") : "NO EVENTS", mono(10.5), P.dim));
-  return size * 8 / 7;
+  return img.imageSize.height;
 }
 
 // 明日：「TOMORROW · FRI」と、1 行の予定（灰色）。予定が 1 件も入らないときは、見出しの右に件数だけ
@@ -321,14 +321,14 @@ function buildSmall(w, D) {
   top.addSpacer();
   addText(top, WEEK[ref.getDay()] + " " + md(ref), mono(10.5), P.dim);
 
-  w.addSpacer(4);
+  w.addSpacer(5);
   const big = hstack(w);
   // 今・次の予定は時刻を赤（赤はここだけ）。明日の予定は文字色
   if (target) addDots(big, bigTime(target, onTomorrow ? D.tomorrow.start : D.today.start), 24, hit ? P.accent : P.ink);
   else addDots(big, "--:--", 24, P.faint);
   big.addSpacer();
 
-  w.addSpacer(3);
+  w.addSpacer(4);
   const tl = hstack(w);
   const title = addText(tl, target ? target.title : "予定なし", sys(14, "semibold"), target ? P.ink : P.dim);
   title.lineLimit = 2;
@@ -622,7 +622,7 @@ function dotMatrix(text, height, color) {
   try { scale = Device.screenScale() || 3; } catch (e) { /* 既定のまま */ }
   const px = Math.max(2, Math.round(height / 7 * scale));      // 1 マスの画素数
   const pitch = px / scale, dot = (px - Math.max(1, Math.round(px * 0.14))) / scale;
-  const rows = Math.max(...glyphs.map(g => g.length));         // 「.」「:」は 8 段目まで
+  const rows = Math.max(...glyphs.map(g => g.length));
   const cols = glyphs.reduce((n, g) => n + g[0].length, 0) + glyphs.length - 1;
   const size = new Size(cols * pitch, rows * pitch);
   const dc = new DrawContext();
