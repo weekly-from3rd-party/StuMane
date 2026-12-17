@@ -411,8 +411,15 @@ const CASES = {
   {
     const im = n => n.kind === 'image' ? [n] : (n.children || []).flatMap(im);
     const claude = r.w.children[0].children[0].children.find(c => c.url === 'claude://');   // 1 段目の CLAUDE
-    check('LAUNCHER V2：タイルは灰色（黒地なし）、赤は Claude のタイルだけ（白い点・ラベルは灰色）', (t.match(/bg#efefef/g) || []).length === 7 && (t.match(/bg#d71921/g) || []).length === 1 && !t.includes('bg#111111')
-      && dump(claude).includes('bg#d71921') && im(claude)[0].src.ops.some(o => o.c.hex === '#ffffff') && /"CLAUDE"  <mediumMono [\d.]+ #444444>/.test(t), t.slice(0, 300));
+    // 赤いアプリ（Claude）は灰色の地に赤い点（2026-12-17 ユーザー選択・見本「RED」）。明暗の自動では赤い点を下に敷いた別の画像に
+    const under = n => n.backgroundImage ? n.backgroundImage : (n.children || []).map(under).find(Boolean);
+    const cu = under(claude), ci = im(claude)[0];
+    check('LAUNCHER V2：タイルは全部灰色（黒地・赤い地なし）、Claude は灰色の地に赤い点・ラベルは灰色', (t.match(/bg#efefef/g) || []).length === 8 && !t.includes('bg#d71921') && !t.includes('bg#111111')
+      && !!cu && cu.ops.length > 10 && cu.ops.every(o => o.c.hex === '#d71921') && !!ci.tintColor && ci.src.ops.every(o => o.c.hex === '#ffffff' && o.c.alpha < 0.1)
+      && /"CLAUDE"  <mediumMono [\d.]+ #444444>/.test(t), t.slice(0, 300));
+    const rl = await run({ file: 'launcher-widget.js', family: 'medium', now: T(1, 10), param: 'light' });
+    const cl = rl.w.children[0].children[0].children.find(c => c.url === 'claude://'), cli = im(cl)[0], hx = [...new Set(cli.src.ops.map(o => o.c.hex))].sort().join();
+    check('LAUNCHER light：Claude は 1 枚の画像（赤い点・灰色の消灯ドット）で塗らない', !cli.tintColor && !under(cl) && hx === '#d71921,#e2e2e2' && !dump(rl.w).includes('bg#d71921'), hx);
     const dots = im(r.w).filter(i => !i.symbol);
     check('LAUNCHER ドットアイコン：表示名が DOT ICONS にあるアプリ（CAL・TODO・NOTION…）はドット、無いもの（CLOCK）は線画のまま', dots.length === 7 && im(r.w).filter(i => i.symbol).map(i => i.symbol).join() === 'clock' && dots.every(i => i.imageSize.width === 38 && i.src.ops.length > 40), im(r.w).map(i => i.symbol || 'DOT').join());
   }
@@ -567,7 +574,7 @@ const CASES = {
   await edit([async tb => { await tap(tb, 'セット：すべて'); await tap(tb, '＋ アプリを追加'); }, async tb => { await tap(tb, '＋ 自分で入れる'); }],
     { sheets: [0, 0, 6, 1], texts: ['myapp://', 'my'] });
   r = await run({ file: L, family: 'medium', now: T(1, 10), param: '勉強' });
-  check('LAUNCHER 自分で入れる（URL・表示名・アイコン・色）', urls(r.w).join(' ') === 'notion:// myapp://' && dump(r.w).includes('[SF star 19 #ffffff'), urls(r.w).join(' '));
+  check('LAUNCHER 自分で入れる（URL・表示名・アイコン・色）', urls(r.w).join(' ') === 'notion:// myapp://' && dump(r.w).includes('[SF star 19 #d71921') && !dump(r.w).includes('bg#d71921'), urls(r.w).join(' '));
   // アイコンを写真から選ぶ（自分で入れるとき・変更するとき）
   const pic = shot(1200, 800, [], [0, 0, 0], 'myphoto');
   await edit([async tb => { await tap(tb, 'セット：すべて'); await tap(tb, '＋ アプリを追加'); }, async tb => { await tap(tb, '＋ 自分で入れる'); }],

@@ -30,7 +30,7 @@
        label … 表示名（英大文字 6 文字程度まで）
        icon  … SF Symbols の名前（「SF Symbols」アプリで探せます）
        url   … 開く URL（"calshow:" はカレンダーの今日）
-       style … "accent"（赤い地に白。赤は 1 つだけ）/ 省略（灰色の地に黒）。"invert"（黒地）は V2 から灰色と同じ
+       style … "accent"（灰色の地に赤。赤は 1 つだけ）/ 省略（灰色の地に黒）。"invert"（黒地）は V2 から灰色と同じ
        image … 自分で選んだ画像（▶ →「アプリを編集」→ アイコン →「写真から選ぶ」で入る）
      URL で開けないアプリは、ショートカットアプリで「App を開く」だけの
      ショートカットを作り、url を "shortcuts://run-shortcut?name=名前" にします。
@@ -177,7 +177,8 @@ function canvas(size) {
   };
 }
 
-// タイル（V2・PDF「06 — LAUNCHER · L」）：薄い灰色の地。黒地（invert）はやめて全部灰色、赤いアプリ（accent）だけ赤い地に白。
+// タイル（V2・PDF「06 — LAUNCHER · L」）：薄い灰色の地。黒地（invert）はやめて全部灰色。赤いアプリ（accent）は灰色の地に赤い点・線画
+// （2026-12-17 ユーザー選択。ドットアイコンの見本「RED」と同じ。前は赤い地に白）。
 // クリアでは地を半透明の文字色に（キーと同じ）
 // 明暗の自動（AUTO）では、地・ラベルも iOS のライト・ダークで切り替わる色に
 const TILE = GLASS ? new Color(THEME === "dark" ? "#f2f2f2" : "#111111", 0.18)
@@ -406,26 +407,35 @@ function addTile(parent, app, g, now, tap) {
     const img = tile.addImage(photo);
     img.imageSize = new Size(g.icon, g.icon);
   } else if (key) {
-    // ドットアイコン：タイルと同じ大きさの画像（余白と消灯ドットは画像の中）。赤いアプリは赤い地に白い点
+    // ドットアイコン：タイルと同じ大きさの画像（余白と消灯ドットは画像の中）。赤いアプリは灰色の地に赤い点
     const red = app.style === "accent" && !GLASS;
-    tile.backgroundColor = red ? P.accent : TILE;
-    // 明暗の自動：白の濃淡で描いて、明暗で変わるインクで塗る（消灯ドットはタイルの地の上で #e2e2e2／#2c2c2c に見える濃さ）
-    const tint = AUTO && !red;
-    const on = red ? Color.white() : imgColor(P.ink);
-    const off = red ? new Color("#ffffff", 0.16) : tint ? new Color("#ffffff", 0.065)
+    tile.backgroundColor = TILE;
+    // 明暗の自動：消灯ドットは白の濃淡で描いて、明暗で変わるインクで塗る（タイルの地の上で #e2e2e2／#2c2c2c に見える濃さ）。
+    // 赤い点は塗られないよう別の画像にして、同じ大きさのスタックの背景に敷く
+    const off = AUTO ? new Color("#ffffff", 0.065)
       : imgColor(GLASS ? P.ghost : THEME === "dark" ? new Color("#2c2c2c") : new Color("#e2e2e2"));
-    const img = tile.addImage(dotIcon(DOT_ICONS[key], g.icon, on, off));
-    img.imageSize = new Size(g.icon, g.icon);
-    if (tint) img.tintColor = P.ink;
+    const size = new Size(g.icon, g.icon);
+    if (red && AUTO) {
+      const host = tile.addStack();
+      host.size = size;
+      host.backgroundImage = dotIcon(DOT_ICONS[key], g.icon, P.accent, null);
+      const img = host.addImage(dotIcon(DOT_ICONS[key], g.icon, null, off));
+      img.imageSize = size;
+      img.tintColor = P.ink;
+    } else {
+      const img = tile.addImage(dotIcon(DOT_ICONS[key], g.icon, red ? P.accent : imgColor(P.ink), off));
+      img.imageSize = size;
+      if (AUTO) img.tintColor = P.ink;
+    }
   } else {
-    // 線画（SF Symbols）：灰色の地に黒い線画。赤いアプリは赤い地に白い線画
+    // 線画（SF Symbols）：灰色の地に黒い線画。赤いアプリは灰色の地に赤い線画（ドットアイコンと同じ）
     const red = app.style === "accent" && !GLASS;
-    tile.backgroundColor = red ? P.accent : TILE;
+    tile.backgroundColor = TILE;
     tile.addSpacer();
     const img = tile.addImage(symbol(app.icon, g.icon));
     const s = Math.round(g.icon * 0.5);
     img.imageSize = new Size(s, s);
-    img.tintColor = red ? Color.white() : AUTO ? P.ink : imgColor(P.ink);   // SF Symbols は明暗で変わる色で塗れる
+    img.tintColor = red ? P.accent : AUTO ? P.ink : imgColor(P.ink);   // SF Symbols は明暗で変わる色で塗れる
     tile.addSpacer();
   }
   top.addSpacer();
@@ -465,6 +475,7 @@ function dotIcon(rows, px, on, off) {
       const gi = i - m, gj = j - m;
       const lit = gi >= 0 && gi < 13 && gj >= 0 && gj < 13 && rows[gj][gi] === "#";
       if (!lit && (!ghost || !insideRound((i + 0.5) * p, (j + 0.5) * p, px, r, d / 2 + p * 0.55))) continue;
+      if (lit && !on) continue;   // 点灯ドットを別の画像に描くとき（赤い点）
       dc.setFillColor(lit ? on : off);
       dc.fillEllipse(new Rect(i * p + o, j * p + o, d, d));
     }
@@ -1447,7 +1458,7 @@ function reorderHtml(name, apps) {
     + '.t{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;touch-action:pan-y}'
     + '.ic{width:58px;height:58px;border-radius:16px;background:#0d0d0d14;display:flex;align-items:center;justify-content:center;font:600 15px ui-monospace,monospace;overflow:hidden}'
     + '.ic img{width:100%;height:100%;object-fit:cover}'
-    + '.acc .ic{background:#d71921;color:#fff}'
+    + '.acc .ic{color:#d71921}'
     + '.lb{margin-top:5px;font:500 11px ui-monospace,monospace;color:#5c5c59}'
     + '.nm{font-size:10px;color:#0d0d0d73;width:100%;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}'
     + '.t.pg::before{content:attr(data-pg);position:absolute;top:-17px;left:0;font:500 10px ui-monospace,monospace;color:#0d0d0d73;white-space:nowrap}'
@@ -1906,7 +1917,7 @@ async function askIcon(app) {
 }
 
 async function askStyle(current) {
-  const k = await sheet("色", ["ふつう（灰色の地に黒）", "赤（赤い地に白。強調は 1 つだけがおすすめ）"]);
+  const k = await sheet("色", ["ふつう（灰色の地に黒）", "赤（灰色の地に赤。強調は 1 つだけがおすすめ）"]);
   if (k < 0) return current;
   return [undefined, "accent"][k];
 }

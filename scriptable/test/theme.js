@@ -25,7 +25,7 @@ function audit(n, at = 'W', onRed = false) {
   if (n.kind === 'image') {
     const t = n.tintColor;
     if (n.symbol) {
-      if (!(t && (t.dyn || (onRed && t.hex.toLowerCase() === '#ffffff')))) put('線画の色が明暗で変わらない ' + (t || 'なし'));
+      if (!(t && (t.dyn || isRed(t) || (onRed && t.hex.toLowerCase() === '#ffffff')))) put('線画の色が明暗で変わらない ' + (t || 'なし'));   // 赤いアプリの線画は赤（明暗どちらも同じ）
     } else if (n.src.ops && n.src.ops.length) {
       const hx = hexes(n.src);
       if (onRed) { if (t) put('赤い地の上の画像を塗っている'); if (hx.some(h => h !== '#ffffff')) put('赤い地の上に白以外 ' + hx); }
