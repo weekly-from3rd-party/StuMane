@@ -132,7 +132,7 @@ const CASES = {
       const a = await big(''), b = await big('日付なし,クリア');
       const dots = x => (x.match(/\[DOT/g) || []).length;
       // TODO（V2）は見出しが「済み/全部」のドットなので、消えるのは日付（MON 10.05）だけ
-      const ok = f === 'todo-widget.js' ? a.includes('"MON 10.05"') && !b.includes('10.05') && b.includes(word) && dots(b) === dots(a)
+      const ok = ['todo-widget.js', 'habit-widget.js'].includes(f) ? a.includes('"MON 10.05"') && !b.includes('10.05') && b.includes(word) && dots(b) === dots(a)
         : !b.includes('"UPD') && !b.includes('"MON"') && a.includes('"MON"') && b.includes(word) && dots(b) < dots(a);
       check('日付なし ' + f + '：大の日付の見出しが消え、中身はそのまま', ok, dots(a) + '→' + dots(b));
     }
@@ -253,11 +253,14 @@ const CASES = {
   seedHabit(HAB.A);
   r = await run({ file: 'habit-widget.js', family: 'medium', now: T(0, 10, 30), scriptName: '習慣' });
   t = dump(r.w);
-  check('HABIT 連続日数（今日済み 5 日 / 今日まだでも昨日まで 3 日 / 途切れ 0 日）', /筋トレ[\s\S]*?"5日"[\s\S]*?読書[\s\S]*?"3日"[\s\S]*?勉強[\s\S]*?"0日"/.test(t));
-  check('HABIT 完了数 1/3（大の見出し）', dump((await run({ file: 'habit-widget.js', family: 'large', now: T(0, 10, 30) })).w).includes('"1/3 DONE"'));
+  {
+    const lt = dump((await run({ file: 'habit-widget.js', family: 'large', now: T(0, 10, 30) })).w);
+    check('HABIT 連続日数（今日済み 5 日 / 今日まだでも昨日まで 3 日 / 途切れ 0 日。大の帯）', /筋トレ[\s\S]*?"5D"[\s\S]*?読書[\s\S]*?"3D"[\s\S]*?勉強[\s\S]*?"0D"/.test(lt));
+    check('HABIT 今日済み/全部 1/3（ドットの数字。大の見出し・中も）', lt.includes('"1/3"]') && t.includes('"1/3"]'));
+  }
   const bands = r.w.children.filter(c => c.url);
-  check('HABIT 中：習慣ごとの帯が縦に等分（帯全体がタップで記録・間に罫線）', bands.length === 3 && bands[1].url === 'scriptable:///run?scriptName=%E7%BF%92%E6%85%A3&habit=%E8%AA%AD%E6%9B%B8'
-    && r.w.children.filter(c => !c.url && c.backgroundColor).length === 2 && !t.includes('DONE'), bands.map(b => b.url).join(' '));
+  check('HABIT 中：習慣ごとの帯が縦に等分（帯全体がタップで記録。PDF のとおり印・名前・7 日の点）', bands.length === 3 && bands[1].url === 'scriptable:///run?scriptName=%E7%BF%92%E6%85%A3&habit=%E8%AA%AD%E6%9B%B8'
+    && !t.includes('DONE') && t.includes('"W"'), bands.map(b => b.url).join(' '));
   // タップ → 記録 → 反映
   r = await run({ file: 'habit-widget.js', app: true, now: T(0, 21), query: { habit: '読書' } });
   check('HABIT タップで今日を記録（連続 4 日）', r.log.some(l => l.includes('✓ 読書') && l.includes('連続 4 日')), r.log.join(' | '));
@@ -271,19 +274,19 @@ const CASES = {
   check('HABIT 過去 7 日の記録を直す（勉強の 10/02 を付ける → 連続 0 のまま・28 日中 4）', dump(r.w).includes('"4/28"'));
   // 習慣の編集（▶ メニューの位置：記録 0 / 修正 1 / 編集 2）
   seedHabit(HAB.A);
-  const names = async () => { const x = await run({ file: 'habit-widget.js', family: 'large', now: T(0, 12) }); return [...dump(x.w).matchAll(/"([^"]+)"  <medium 14.5/g)].map(m => m[1]); };
+  const names = async () => { const x = await run({ file: 'habit-widget.js', family: 'large', now: T(0, 12) }); return [...dump(x.w).matchAll(/"([^"]+)"  <(?:medium|semibold) 14.5/g)].map(m => m[1]); };
   r = await run({ file: 'habit-widget.js', app: true, now: T(0, 12), sheets: [2, 0], texts: ['ストレッチ, 朝'] });
   check('HABIT 編集：追加（カンマは空白に）', (await names()).join('/') === '筋トレ/読書/勉強/ストレッチ 朝', (await names()).join('/'));
   r = await run({ file: 'habit-widget.js', app: true, now: T(0, 12), sheets: [2, 1, 1], texts: ['読書30分'] });
   t = dump((await run({ file: 'habit-widget.js', family: 'large', now: T(0, 12) })).w);
-  check('HABIT 編集：名前を変えても記録を引き継ぐ（読書30分 3日）', /読書30分[\s\S]*?"3日"/.test(t) && !t.includes('"読書"'));
+  check('HABIT 編集：名前を変えても記録を引き継ぐ（読書30分 3日）', /読書30分[\s\S]*?"3D"/.test(t) && !t.includes('"読書"'));
   r = await run({ file: 'habit-widget.js', app: true, now: T(0, 12), sheets: [2, 2, 3, 0] });
   check('HABIT 編集：並べ替え（いちばん上へ）', (await names())[0] === 'ストレッチ 朝', (await names()).join('/'));
   r = await run({ file: 'habit-widget.js', app: true, now: T(0, 12), sheets: [2, 3, 1], alerts: [0, 0] });
   check('HABIT 編集：削除', (await names()).join('/') === 'ストレッチ 朝/読書30分/勉強', (await names()).join('/'));
   r = await run({ file: 'habit-widget.js', app: true, now: T(0, 12), sheets: [2, 0], texts: ['筋トレ'] });
   t = dump((await run({ file: 'habit-widget.js', family: 'large', now: T(0, 12) })).w);
-  check('HABIT 編集：削除した名前で追加し直すと記録が戻る（筋トレ 5日）', /筋トレ[\s\S]*?"5日"/.test(t));
+  check('HABIT 編集：削除した名前で追加し直すと記録が戻る（筋トレ 5日）', /筋トレ[\s\S]*?"5D"/.test(t));
   r = await run({ file: 'habit-widget.js', app: true, now: T(0, 12), sheets: [2, 0], texts: ['勉強'] });
   check('HABIT 編集：同じ名前は追加しない', r.log.some(l => l.includes('同じ名前があります')) && (await names()).length === 4);
   r = await run({ file: 'habit-widget.js', app: true, now: T(0, 12), query: { habit: '筋トレ' }, alerts: [1] });

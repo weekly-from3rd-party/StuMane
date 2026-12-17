@@ -69,17 +69,17 @@ function shown(list) {
   return pick.length ? pick : list;
 }
 
-// ---------- 色（Nothing デザインテンプレ：白基調） ----------
+// ---------- 色（NOTHING.SYSTEM V2：白・インク・赤 1 つ。2026-12-17 ユーザー依頼「このデザインで新調」） ----------
 const PALETTES = {
   light: {
-    bg: new Color("#ffffff"), ink: new Color("#0d0d0d"), dim: new Color("#5c5c59"),
-    faint: new Color("#0d0d0d", 0.5), rule: new Color("#0d0d0d", 0.16),
-    ghost: new Color("#0d0d0d", 0.08), accent: new Color("#ff3b30"),
+    bg: new Color("#ffffff"), ink: new Color("#111111"), dim: new Color("#666666"),
+    faint: new Color("#999999"), line: new Color("#dddddd"),
+    ghost: new Color("#e4e4e4"), accent: new Color("#d71921"),
   },
   dark: {
-    bg: new Color("#0f0f0f"), ink: new Color("#f2f2f2"), dim: new Color("#a8a8a5"),
-    faint: new Color("#f2f2f2", 0.5), rule: new Color("#ffffff", 0.18),
-    ghost: new Color("#ffffff", 0.08), accent: new Color("#ff3b30"),
+    bg: new Color("#0f0f0f"), ink: new Color("#f2f2f2"), dim: new Color("#9a9a9a"),
+    faint: new Color("#6e6e6e"), line: new Color("#3a3a3a"),
+    ghost: new Color("#2a2a2a"), accent: new Color("#d71921"),
   },
 };
 // Parameter「クリア」：iOS のホーム画面「クリア」表示向け。色が消えて不透明度だけで描かれるので、
@@ -88,8 +88,8 @@ const GLASS = PARAMS.some(p => /^(クリア|glass)$/i.test(p));
 const P = (() => {
   const base = PALETTES[THEME] || PALETTES.light;
   if (!GLASS) return base;
-  const ink = THEME === "dark" ? "#f2f2f2" : "#0d0d0d";
-  return Object.assign({}, base, { faint: new Color(ink, 0.85), rule: new Color(ink, 0.5), ghost: new Color(ink, 0.3), accent: new Color(ink) });
+  const ink = THEME === "dark" ? "#f2f2f2" : "#111111";
+  return Object.assign({}, base, { faint: new Color(ink, 0.85), line: new Color(ink, 0.5), ghost: new Color(ink, 0.3), accent: new Color(ink) });
 })();
 
 // クリア表示では画像（ドット・線画）は明るさで描かれ、暗い色は消えてしまう。画像の色だけ白に置き換える
@@ -109,21 +109,23 @@ const ROOMY = (() => {
   }
 })();
 
-// 5×7 ドットマトリクス（数字と記号）
+// 5×7 のドット文字（V2：Doto に似せた四角いドット。消えている点は描かない。数字は PDF の形を写した）
+// 「.」「:」は 2×2 の四角（PDF は＋の形だったが、ユーザーの指定で四角に。2026-12-17）。両側に 1 列ずつ空けて数字と離す
 const GLYPHS = {
-  "0": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
-  "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-  "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
-  "3": ["01110", "10001", "00001", "00110", "00001", "10001", "01110"],
+  "0": ["00100", "01010", "10001", "10001", "10001", "01010", "00100"],
+  "1": ["00100", "01100", "10100", "00100", "00100", "00100", "11111"],
+  "2": ["01110", "10001", "00001", "00110", "01000", "10000", "11111"],
+  "3": ["11111", "00001", "00010", "00110", "00001", "10001", "01110"],
   "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-  "5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+  "5": ["11111", "10000", "10110", "11001", "00001", "10001", "01110"],
   "6": ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
-  "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+  "7": ["11111", "00001", "00010", "00010", "00100", "01000", "01000"],
   "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
   "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
-  ":": ["0", "0", "1", "0", "1", "0", "0"],
-  ".": ["0", "0", "0", "0", "0", "0", "1"],
-  "-": ["000", "000", "000", "111", "000", "000", "000"],
+  "/": ["00001", "00001", "00010", "00100", "01000", "10000", "10000"],
+  ":": ["0000", "0110", "0110", "0000", "0110", "0110", "0000"],
+  ".": ["0000", "0000", "0000", "0000", "0000", "0110", "0110"],
+  "-": ["00000", "00000", "00000", "01110", "00000", "00000", "00000"],
 };
 
 // ============================================================
@@ -162,70 +164,104 @@ async function makeWidget(family) {
 
 // ---------- 小：1 つの習慣を大きく（連続日数と直近 7 日） ----------
 function buildSmall(w, D) {
-  w.setPadding(13, 14, 12, 14);
-  const h = D.habits[0];
+  const pad = [14, 14, 12, 14];
+  w.setPadding(pad[0], pad[1], pad[2], pad[3]);
+  const h = withHighlight(D.habits)[0];
+  const cw = widgetBox("small").w - pad[1] - pad[3];
   const top = hstack(w);
   top.centerAlignContent();
-  addText(top, h.name, sys(14, "semibold"), P.ink).minimumScaleFactor = 0.8;
+  addText(top, h.name, sys(13.5, "semibold"), P.ink).minimumScaleFactor = 0.8;
   top.addSpacer();
   addText(top, md(D.now), mono(10.5), P.dim);
 
   w.addSpacer(6);
   const big = hstack(w);
-  big.centerAlignContent();
-  addDots(big, String(h.streak), 24, h.streak ? P.ink : P.faint);
-  big.addSpacer(6);
+  big.bottomAlignContent();
+  addDots(big, String(h.streak), 28, h.streak ? P.ink : P.faint);
+  hgap(big, 7);
   const u = vstack(big);
   addText(u, h.streak === 1 ? "DAY" : "DAYS", mono(10.5, "semibold"), P.dim);
   addText(u, "STREAK", mono(10.5), P.dim);
   big.addSpacer();
 
-  w.addSpacer(8);
-  const pitch = 17;
+  w.addSpacer();
+  const pitch = Math.min(18, cw / 7);
   leftLine(w, r => addDotRow(r, dayStates(h, D.now, 7), pitch));
   w.addSpacer(3);
-  leftLine(w, r => addWeekLetters(r, D.now, 7, pitch, 9));
-
-  w.addSpacer();
-  addRule(w);
+  leftLine(w, r => addWeekLetters(r, D.now, 7, pitch, 9.5));
+  w.addSpacer(7);
+  addDashRule(w, cw);
   w.addSpacer(5);
   const bt = hstack(w);
   bt.centerAlignContent();
-  addText(bt, "TODAY", mono(9, "semibold"), h.done ? P.dim : P.accent);
+  addText(bt, "TODAY", mono(9.5), P.dim);
   bt.addSpacer();
   addText(bt, h.done ? "記録済み" : "タップで記録", sys(11, "medium"), h.done ? P.ink : P.dim);
 }
 
-// ---------- 中：習慣ごとに 1 行（名前・直近 7 日・連続日数） ----------
-// ---------- 中：選んだ習慣（最大 4 個）を縦に等分。行全体がタップで記録（2026-10-25 ユーザー依頼） ----------
-// 見出しは置かず、行の高さを最大に。行と行の間に罫線。赤い輪はこの中で今日まだの上の 1 つ
+// ---------- 中（PDF「04 — HABIT · M」）：ドットの「今日済み/全部」と曜日の頭文字、習慣ごとの行（印・名前・直近 7 日） ----------
+// 選んだ習慣（最大 4 個）を縦に等分。行全体がタップで記録（2026-10-25 ユーザー依頼）。赤はこの中で今日まだの上の 1 つ（印と今日の輪）
 function buildMedium(w, D) {
-  w.setPadding(4, 13, 4, 13);
+  const pad = [14, 16, 12, 16];
+  w.setPadding(pad[0], pad[1], pad[2], pad[3]);
   const list = withHighlight(pickedHabits(D, "medium"));
-  if (!list.length) {
-    w.addSpacer();
-    addNote(w, "習慣がありません（▶ →「習慣を編集」で追加）", 0, sys(12), P.dim);
-    w.addSpacer();
-    return;
-  }
-  const pitch = 13, streakW = 40, gap = 8;
-  list.forEach((h, i) => {
-    if (i) addRule(w);
-    const band = vstack(w);          // 行の帯（等分）。帯ごとにタップ先
-    band.url = recordUrl(h.name);
-    band.addSpacer();
-    const row = hstack(band);
-    row.centerAlignContent();
-    const name = addText(row, h.name, sys(13, "medium"), P.ink);
-    name.lineLimit = 1;
-    name.minimumScaleFactor = 0.8;
-    row.addSpacer();
-    addDotRow(row, dayStates(h, D.now, 7), pitch);
-    row.addSpacer(gap);
-    addStreak(row, h, mono(11.5, "semibold"), streakW);
-    band.addSpacer();
-  });
+  if (!list.length) return noHabits(w);
+  const cw = widgetBox("medium").w - pad[1] - pad[3];
+  const pitch = Math.min(18, (cw - 110) / 7);
+  const head = hstack(w);
+  head.bottomAlignContent();
+  addDots(head, ratio(D, list), 26, P.ink);
+  head.addSpacer();
+  addWeekLetters(head, D.now, 7, pitch, 10.5);
+  w.addSpacer(4);
+  habitRows(w, D, list, pitch, 0);
 }
+
+// 行（等分の帯）：「● 名前 …… 直近 7 日の点」
+function habitRows(parent, D, list, pitch, slots, noMark) {
+  const n = Math.max(list.length, slots || 0);
+  for (let i = 0; i < n; i++) {
+    const band = vstack(parent);
+    band.addSpacer();
+    const h = list[i];
+    if (h) {
+      band.url = recordUrl(h.name);
+      const row = hstack(band);
+      row.centerAlignContent();
+      if (!noMark) {
+        addMark(row, h.hl);
+        hgap(row, 10);
+      }
+      const name = addText(row, h.name, sys(14, "semibold"), P.ink);
+      name.minimumScaleFactor = 0.75;
+      row.addSpacer();
+      addDotRow(row, dayStates(h, D.now, 7), pitch);
+    }
+    band.addSpacer();
+  }
+}
+
+// 行の頭の印（赤＝今日まだの上の 1 つ、ほかは薄いグレー）
+function addMark(parent, red) {
+  const dc = new DrawContext();
+  dc.size = new Size(8, 8);
+  dc.opaque = false;
+  dc.respectScreenScale = true;
+  dc.setFillColor(imgColor(red ? P.accent : P.ghost));
+  dc.fillEllipse(new Rect(0, 0, 8, 8));
+  const img = parent.addImage(dc.getImage());
+  img.imageSize = new Size(8, 8);
+  return img;
+}
+
+function noHabits(w) {
+  w.addSpacer();
+  addNote(w, "習慣がありません（▶ →「習慣を編集」で追加）", 0, sys(12), P.dim);
+  w.addSpacer();
+}
+
+// 「今日済み/全部」（出ている習慣のうち）
+function ratio(D, list) { return list.filter(h => h.done).length + "/" + list.length; }
 
 // 中・大・特大に出す習慣：Parameter で名前を指定していればそれ、なければ ▶ で選んだもの（habit/<サイズ>.json）、
 // どちらも無ければ上から。最大は中 4／大 6／特大 12 個
@@ -240,62 +276,77 @@ function pickedHabits(D, family) {
   }
   return list.slice(0, PICK_MAX[family]);
 }
-// 赤い輪は、出ている中で今日まだの上の 1 つ
+// 赤い印・輪は、出ている中で今日まだの上の 1 つ
 function withHighlight(list) {
   const next = list.find(h => !h.done);
   return list.map(h => Object.assign({}, h, { hl: h === next }));
 }
 
-// ---------- 大：見出し＋選んだ習慣（最大 6 個）を縦に等分した帯。帯 1 本＝2 行（名前・28 日中の回数・連続日数／直近 28 日） ----------
+// ---------- 大：見出し（ドットの「今日済み/全部」・HABIT と日付）→ 選んだ習慣（最大 6 個）を等分した帯 ----------
+// 帯 1 本＝2 行（印・名前・連続日数／直近 28 日の点）。DASHBOARD の狭い列（1/3）は PDF の dashboard のとおり 7 日の行と STREAK
 function buildLarge(w, D) {
-  w.setPadding(16, 16, 10, 16);
-  if (!NO_DATE) {
-    largeHeader(w, D);
-    w.addSpacer(6);
+  const pad = [16, 18, 12, 18];
+  w.setPadding(pad[0], pad[1], pad[2], pad[3]);
+  const list = withHighlight(pickedHabits(D, "large"));
+  if (!list.length) return noHabits(w);
+  const cw = widgetBox("large").w - pad[1] - pad[3];
+  if (narrow()) {
+    addCountHead(w, ratio(D, list), D.now, "HABIT", 28);
+    w.addSpacer(10);
+    habitRows(w, D, list, Math.min(16, (cw - 90) / 7), 0, true);
+    w.addSpacer(8);
+    const best = list.slice().sort((a, b) => b.streak - a.streak)[0];
+    leftLine(w, r => addText(r, "STREAK " + best.name + " " + best.streak + "D", mono(10.5), P.dim).minimumScaleFactor = 0.7);
+    return;
   }
-  habitBands(w, D, withHighlight(pickedHabits(D, "large")));
+  addCountHead(w, ratio(D, list), D.now, "HABIT", 28);
+  w.addSpacer(10);
+  addDashRule(w, cw);
+  habitBands(w, D, list, cw, 0);
 }
 
-// ---------- 特大（iPad）：見出し＋選んだ習慣（最大 12 個）を 2 列に。列の中は縦に等分 ----------
+// ---------- 特大（iPad）：見出し → 選んだ習慣（最大 12 個）を 2 列に（間は縦の点線）。列の中は等分 ----------
 function buildExtraLarge(w, D) {
-  w.setPadding(18, 18, 12, 18);
-  if (!NO_DATE) {
-    largeHeader(w, D);
-    w.addSpacer(8);
-  }
+  const pad = [18, 18, 14, 18];
+  w.setPadding(pad[0], pad[1], pad[2], pad[3]);
   const list = withHighlight(pickedHabits(D, "extraLarge"));
-  const half = Math.ceil(list.length / 2);
+  if (!list.length) return noHabits(w);
+  const box = widgetBox("extraLarge"), cw = box.w - pad[1] - pad[3];
+  const head = addCountHead(w, ratio(D, list), D.now, "HABIT", 26);
+  w.addSpacer(10);
+  addDashRule(w, cw);
+  const half = Math.ceil(list.length / 2), colW = Math.floor((cw - 14 * 2 - 2) / 2);
   const main = hstack(w);
   main.spacing = 14;
   [list.slice(0, half), list.slice(half)].forEach((part, i) => {
-    if (i) {
-      const rule = vstack(main);
-      rule.size = new Size(1, 0);
-      rule.backgroundColor = P.rule;
-      rule.addSpacer();
-    }
+    if (i) addDashRuleV(main, box.h - pad[0] - pad[2] - head - 11 - 8);
     const col = vstack(main);
-    habitBands(col, D, part, half);
+    col.size = new Size(colW, 0);
+    habitBands(col, D, part, colW, half);
   });
 }
 
-function largeHeader(w, D) {
-  const h = hstack(w);
-  h.centerAlignContent();
-  addDots(h, md(D.now), 26, P.ink);
-  h.addSpacer(10);
-  addText(h, WEEK[D.now.getDay()], mono(11, "semibold"), P.ink);
+// 見出し：ドットの数字（今日済み/全部）／右に言葉（太字）と曜日・日付（日付なしでは出さない）。高さを返す
+function addCountHead(parent, text, day, word, size) {
+  const h = hstack(parent);
+  h.topAlignContent();
+  const img = addDots(h, text, size, P.ink);
   h.addSpacer();
-  addText(h, D.doneCount + "/" + D.habits.length + " DONE", mono(10.5), P.faint);
+  const r = vstack(h);
+  r.size = new Size(0, size);
+  rightLine(r, x => addText(x, word, mono(11.5, "semibold"), P.ink));
+  r.addSpacer();
+  if (!NO_DATE) rightLine(r, x => addText(x, WEEK[day.getDay()] + " " + md(day), mono(10.5), P.dim));
+  return img.imageSize.height;
 }
 
-// 習慣ごとの帯（上下に伸びるスペーサーで等分・帯全体のタップで記録・帯の間に罫線）。
+// 習慣ごとの帯（上下に伸びるスペーサーで等分・帯全体のタップで記録・帯の間に点線）。2 行：「● 名前 …… 12D」／直近 28 日の点。
 // slots があれば足りない分を空の帯で埋める（特大の 2 列の高さを揃える）
-function habitBands(parent, D, list, slots) {
-  const pitch = 10;
+function habitBands(parent, D, list, cw, slots) {
   const n = Math.max(list.length, slots || 0);
+  const pitch = Math.min(11, Math.floor((cw - 18) / 28 * 10) / 10);
   for (let i = 0; i < n; i++) {
-    addRule(parent);
+    if (i) addDashRule(parent, cw);
     const band = vstack(parent);
     band.addSpacer();
     const h = list[i];
@@ -303,18 +354,27 @@ function habitBands(parent, D, list, slots) {
       band.url = recordUrl(h.name);
       const l1 = hstack(band);
       l1.centerAlignContent();
-      const name = addText(l1, h.name, sys(14.5, "medium"), P.ink);
-      name.lineLimit = 1;
+      addMark(l1, h.hl);
+      hgap(l1, 10);
+      const name = addText(l1, h.name, sys(14.5, "semibold"), P.ink);
       name.minimumScaleFactor = 0.8;
       l1.addSpacer();
       addText(l1, h.month + "/28", mono(11.5), P.faint);
-      l1.addSpacer(10);
+      hgap(l1, 10);
       addStreak(l1, h, mono(12, "semibold"), 44);
-      band.addSpacer(3);
-      leftLine(band, r => addDotRow(r, dayStates(h, D.now, 28), fitPitch(pitch, 28)));
+      band.addSpacer(4);
+      const l2 = hstack(band);
+      hgap(l2, 18);
+      addDotRow(l2, dayStates(h, D.now, 28), pitch);
+      l2.addSpacer();
     }
     band.addSpacer();
   }
+}
+
+// DASHBOARD の狭い列（3 分割の 1/3・幅 237）
+function narrow() {
+  return typeof __DASH__ !== "undefined" && __DASH__.width && __DASH__.width < 300;
 }
 
 // ---------- ロック画面：長方形（3 行） ----------
@@ -337,12 +397,16 @@ function buildRect(w, D) {
   });
 }
 
-// ---------- ロック画面：円形 ----------
+// ---------- ロック画面：円形（PDF：ドットの「今日済み/全部」） ----------
 function buildCircular(w, D) {
   w.addAccessoryWidgetBackground = true;
   centerLine(w, "HABIT", sys(10, "semibold"));
-  w.addSpacer(1);
-  centerLine(w, D.doneCount + "/" + D.habits.length, mono(17, "semibold")).minimumScaleFactor = 0.6;
+  w.addSpacer(3);
+  const t = D.doneCount + "/" + D.habits.length;
+  const r = hstack(w);
+  r.addSpacer();
+  addDots(r, t, Math.min(18, 48 / dotsWidth(t, 7) * 7), Color.white());
+  r.addSpacer();
 }
 
 // ---------- ロック画面：インライン ----------
@@ -367,12 +431,12 @@ function emptyWidget(w, accessory) {
 // ============================================================
 // 行の部品
 // ============================================================
-// 点の状態：記録あり=1 / なし=0 / 今日まだ=輪（記録を促す 1 件だけ赤い輪）
+// 点の状態：記録あり=1（黒）／なし=0（薄いグレー）／今日まだ=灰色の輪（記録を促す 1 件だけ赤い輪 "O"）
 function dayStates(h, now, n) {
   const out = [];
   for (let k = n - 1; k >= 0; k--) {
     const on = h.days.has(ymd(dayStart(now, -k)));
-    out.push(on ? 1 : k ? 0 : h.hl ? "R" : "r");
+    out.push(on ? 1 : k ? 0 : h.hl ? "O" : "r");
   }
   return out;
 }
@@ -384,7 +448,7 @@ function addWeekLetters(parent, now, n, pitch, size) {
     const c = hstack(row);
     c.size = new Size(pitch, 0);
     c.addSpacer();
-    addText(c, WEEK1[dayStart(now, -k).getDay()], mono(size, k ? "" : "semibold"), k ? P.faint : P.ink);
+    addText(c, WEEK1[dayStart(now, -k).getDay()], mono(size, k ? "" : "semibold"), k ? P.dim : P.ink);
     c.addSpacer();
   }
   return row;
@@ -395,7 +459,7 @@ function addStreak(parent, h, font, width) {
   const box = hstack(parent);
   box.size = new Size(width, 0);
   box.addSpacer();
-  addText(box, h.streak + "日", font, h.streak ? P.ink : P.faint).minimumScaleFactor = 0.7;
+  addText(box, h.streak + "D", font, h.streak ? P.ink : P.faint).minimumScaleFactor = 0.7;
   return box;
 }
 
@@ -930,40 +994,39 @@ async function notifyNow(param) {
 // ============================================================
 // 描画・小道具
 // ============================================================
-function dotMatrix(text, height, color, ghost) {
+// ドット文字の画像。点は四角（間を 14% あける）で、画面の画素にそろえてにじませない（V2）
+function dotMatrix(text, height, color) {
   const glyphs = String(text).split("").map(c => GLYPHS[c] || GLYPHS["-"]);
-  const pitch = height / 7;
+  let scale = 3;
+  try { scale = Device.screenScale() || 3; } catch (e) { /* 既定のまま */ }
+  const px = Math.max(2, Math.round(height / 7 * scale));      // 1 マスの画素数
+  const pitch = px / scale, dot = (px - Math.max(1, Math.round(px * 0.14))) / scale;
+  const rows = Math.max(...glyphs.map(g => g.length));
   const cols = glyphs.reduce((n, g) => n + g[0].length, 0) + glyphs.length - 1;
-  const size = new Size(cols * pitch, height);
+  const size = new Size(cols * pitch, rows * pitch);
   const dc = new DrawContext();
   dc.size = size;
   dc.opaque = false;
   dc.respectScreenScale = true;
-  const d = pitch * 0.8, off = (pitch - d) / 2;
-  const dot = (c, r, col) => {
-    dc.setFillColor(imgColor(col));
-    dc.fillEllipse(new Rect(c * pitch + off, r * pitch + off, d, d));
-  };
+  dc.setFillColor(imgColor(color));
   let x = 0;
-  glyphs.forEach((g, gi) => {
-    const gw = g[0].length;
-    for (let r = 0; r < 7; r++) {
-      for (let c = 0; c < gw; c++) {
-        if (g[r][c] === "1") dot(x + c, r, color);
-        else if (ghost) dot(x + c, r, ghost);
-      }
-    }
-    x += gw;
-    if (gi < glyphs.length - 1) {
-      if (ghost) for (let r = 0; r < 7; r++) dot(x, r, ghost);
-      x += 1;
-    }
+  glyphs.forEach(g => {
+    g.forEach((line, r) => {
+      for (let c = 0; c < line.length; c++) if (line[c] === "1") dc.fillRect(new Rect((x + c) * pitch, r * pitch, dot, dot));
+    });
+    x += g[0].length + 1;
   });
   return { image: dc.getImage(), size };
 }
 
+// ドット文字の幅（高さ h のとき）
+function dotsWidth(text, h) {
+  const glyphs = String(text).split("").map(c => GLYPHS[c] || GLYPHS["-"]);
+  return (glyphs.reduce((n, g) => n + g[0].length, 0) + glyphs.length - 1) * h / 7;
+}
+
 function addDots(parent, text, height, color) {
-  const d = dotMatrix(text, height, color, P.ghost);
+  const d = dotMatrix(text, height, color);
   const img = parent.addImage(d.image);
   img.imageSize = d.size;
   return img;
@@ -971,28 +1034,25 @@ function addDots(parent, text, height, color) {
 
 // 点の列：1=点灯 / 0=消灯 / "a"=赤 / "r"=輪 / "R"=赤い輪
 // DASHBOARD の狭い列（3 分割の 1/3 など）では、点の列が横にはみ出さないよう間隔を詰める
-function fitPitch(pitch, n) {
-  if (typeof __DASH__ === "undefined" || !__DASH__.width) return pitch;
-  return Math.min(pitch, Math.floor((__DASH__.width - 32) / n * 10) / 10);
-}
-
+// 点の列。1＝記録した日（黒）／0＝まだの日（薄いグレー）／"r"＝今日まだ（灰色の輪）／"O"＝今日まだ・赤い輪（1 件だけ）。
+// クリア表示（色が消える）では、記録した日を大きく・まだの日を小さく（2026-12-02 ユーザー指摘「印が見えにくい」）
 function addDotRow(parent, states, pitch) {
   const size = new Size(states.length * pitch, pitch);
   const dc = new DrawContext();
   dc.size = size;
   dc.opaque = false;
   dc.respectScreenScale = true;
-  const d = pitch * 0.72, off = (pitch - d) / 2, lw = Math.max(1, pitch * 0.12);
-  dc.setLineWidth(lw);
-  states.forEach((s, i) => {
-    if (s === "r" || s === "R") {
-      dc.setStrokeColor(imgColor(s === "R" ? P.accent : P.ink));
-      dc.strokeEllipse(new Rect(i * pitch + off + lw / 2, off + lw / 2, d - lw, d - lw));
+  const d = pitch * 0.68, lw = Math.max(1, pitch * 0.1), ring = pitch * 0.68 - lw;
+  states.forEach((st, i) => {
+    const cx = (i + 0.5) * pitch, cy = pitch / 2;
+    if (st === "r" || st === "O") {
+      dc.setLineWidth(lw);
+      dc.setStrokeColor(imgColor(st === "O" ? P.accent : P.faint));
+      dc.strokeEllipse(new Rect(cx - ring / 2, cy - ring / 2, ring, ring));
     } else {
-      // 記録した日は大きく、まだの日は小さく（色が消えるクリア表示でも大きさで分かる。2026-12-02 ユーザー指摘「印が見えにくい」）
-      const k = s === 0 ? 0.4 : 0.9, dd = pitch * k, o = (pitch - dd) / 2;
-      dc.setFillColor(imgColor(s === 1 ? P.ink : s === "a" ? P.accent : P.ghost));
-      dc.fillEllipse(new Rect(i * pitch + o, o, dd, dd));
+      const dd = GLASS ? pitch * (st === 1 ? 0.9 : 0.4) : d;
+      dc.setFillColor(imgColor(st === 1 ? P.ink : P.ghost));
+      dc.fillEllipse(new Rect(cx - dd / 2, cy - dd / 2, dd, dd));
     }
   });
   const img = parent.addImage(dc.getImage());
@@ -1019,16 +1079,61 @@ function fixedText(parent, str, font, color, width) {
 
 function addNote(parent, text, indent, font, color) {
   const s = hstack(parent);
-  if (indent) s.addSpacer(indent);
+  if (indent) hgap(s, indent);
   addText(s, text, font, color);
   s.addSpacer();
 }
 
-function addRule(parent) {
+// 点線（区切り。PDF のルール 05）。ウィジェットの実寸は取れないので、長さは枠の大きさ（widgetBox）から割り出して渡す
+function dashImage(len, vertical) {
+  const t = GLASS ? 1.5 : 1, dash = 2, gap = 2;
+  const dc = new DrawContext();
+  dc.size = vertical ? new Size(t, len) : new Size(len, t);
+  dc.opaque = false;
+  dc.respectScreenScale = true;
+  dc.setFillColor(imgColor(P.line));
+  for (let a = 0; a < len - 0.5; a += dash + gap) {
+    const l = Math.min(dash, len - a);
+    dc.fillRect(vertical ? new Rect(0, a, t, l) : new Rect(a, 0, l, t));
+  }
+  return { image: dc.getImage(), size: dc.size };
+}
+
+function addDashRule(parent, width) {
+  const d = dashImage(Math.max(1, Math.floor(width) - 1), false);
+  const img = parent.addImage(d.image);
+  img.imageSize = d.size;
+  return img;
+}
+
+function addDashRuleV(parent, height) {
+  const d = dashImage(Math.max(1, Math.floor(height)), true);
+  const img = parent.addImage(d.image);
+  img.imageSize = d.size;
+  return img;
+}
+
+// 横の固定の間（固定スペーサーは高さの見積もりで高さとして数えられるので、幅だけの空スタックを使う）
+function hgap(parent, w) {
+  const g = parent.addStack();
+  g.size = new Size(w, 0);
+  return g;
+}
+
+function rightLine(parent, add) {
   const r = hstack(parent);
-  r.size = new Size(0, GLASS ? 1.5 : 1);
-  r.backgroundColor = P.rule;
   r.addSpacer();
+  return add(r);
+}
+
+// ウィジェットの枠の大きさ（実寸は取れないので、画面の大きさから機種別の表で選ぶ。DASHBOARD の枠ではその幅）
+function widgetBox(family) {
+  if (typeof __DASH__ !== "undefined" && __DASH__.width) return { w: __DASH__.width, h: family === "medium" || family === "small" ? 170 : 342 };
+  let z = { width: 393, height: 852 }, pad = false;
+  try { z = Device.screenSize(); pad = Device.isPad(); } catch (e) { /* 既定のまま */ }
+  const short = Math.min(z.width, z.height), long = Math.max(z.width, z.height);
+  const t = pad ? [155, 342, 342] : short >= 428 ? [170, 364, 382] : short >= 390 ? [158, 338, 354] : long >= 812 ? [155, 329, 345] : [148, 321, 324];
+  return { w: family === "small" ? t[0] : family === "extraLarge" ? 715 : t[1], h: family === "large" || family === "extraLarge" ? t[2] : t[0] };
 }
 
 function leftLine(parent, add) {
