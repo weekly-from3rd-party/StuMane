@@ -166,6 +166,7 @@ iPhone と iPad（11 インチ）に置く自作のカレンダーウィジェ�
   - キー（Parameter `キー`）は点灯ドットだけを 30pt で（`dotGlyph`。キーの地があるので消灯ドットは描かない）。編集画面の行のアイコンもドット（注記「・ドット」）
   - ▶ →「アプリを編集」→ アプリ →「アイコン」に「ドットアイコンから選ぶ」（4 番目。28 個を「MUSIC　連桁の八分音符」の形で）。表示名が違うアプリにも付けられる
   - 見本 `design/launcher-dot-icons.png`（`test/render.js` で描いた中・大・特大・小・キー・クリア・暗色）。**実機未確認**（中 38pt・DASHBOARD の狭い列で点が小さすぎないか）
+  - **確定版**（2026-12-17 午後の引継ぎ書「アイコン確定版」をユーザーが貼って「アイコンこれに変更して」）：28 個のうち 3 個を差し替え。COOP＝組合員証（前は日よけのある店）・RKTNPAY＝財布（前は QR コード）・ENGBAT＝亀（前は VS）。CLAUDE は 4 方向のきらめき（形は前と同じ・名前だけ直した）。残り 24 個は前と同じ。見本 `design/launcher-dot-icons-final.png`（大 2 ページ・ライトとダーク）
 - 小は 1 か所しかタップできないので、**アプリ 1 個を大きく（アイコン 76pt）出し、タップでそのまま開く**（2026-10-06 ユーザー選択。以前はメニュー経由の 2 タップだった）。Parameter の数字でセットの何個目か（無ければ 1 個目、多すぎれば最後）。`&launch=menu` の一覧は ▶ の「アプリを開く」と古いウィジェット用に残してある。ロック画面は非対応の案内のみ
 - 並びは承認済みモック `design/nothing-white-v3.html` のアプリ 18 個。中の初期 8 個：CAL・TODO・NOTION・CLAUDE／STUDY・NOTES・MUSIC・CLOCK。アプリアイコンの方針どおり Notion と studymgr は黒地に白、Claude だけ赤
 - URL：`calshow:`（実行時に今日の秒数へ）、`x-apple-reminderkit://`、`notion://`、`claude://`、`goodnotes://`、`music://`、`clock-alarm://`、`photos-redirect://`、`App-prefs:`、`maps://`、`weather://`、`message://`、`x-apple-health://`、`itms-apps://`、`shareddocuments://`、`translate://`。**どれも実機未確認**。studymgr は `https://weekly-from3rd-party.github.io/StuMane/`（ユーザー確認済み）。丸ポップは URL が不明なので、ショートカット「丸ポップ」経由（`shortcuts://run-shortcut?name=`）
