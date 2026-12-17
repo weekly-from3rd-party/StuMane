@@ -453,12 +453,13 @@ function blank(parent, width) {
 }
 
 // アプリのドットアイコンのキー（無ければ null）：icon が「dot:キー」ならそれ、無ければ表示名の小文字が DOT_ICONS にあればそれ。
-// 写真から選んだ自分の画像と、線画を自分で選び直したアプリ（noDot）は除く。初期の画像（builtin:setlog）よりはドットを優先
+// 線画や写真をアイコンの編集で選び直したアプリ（noDot）は除く。前に写真を選んであっても noDot が無ければドットを優先する
+// （2026-12-17 ユーザー指摘「変わってない」：COOP・RKTNPAY・ENGBAT が前に選んだ写真のままだった。写真は消さずに残すので、
+// 写真に戻したいときはアイコンの編集で「写真から選ぶ」を選び直す）。初期の画像（builtin:setlog）よりもドットを優先
 function dotKey(app) {
-  if (app.image && !String(app.image).startsWith("builtin:")) return null;
+  if (app.noDot) return null;
   const icon = String(app.icon || "");
   if (icon.startsWith("dot:")) return DOT_ICONS[icon.slice(4)] ? icon.slice(4) : null;
-  if (app.noDot) return null;
   const k = String(app.label || "").toLowerCase();
   return DOT_ICONS[k] ? k : null;
 }
@@ -1894,7 +1895,7 @@ async function askIcon(app) {
   if (k <= 0) return;
   if (k === 1) {
     const name = await pickIconImage();
-    if (name) app.image = name;
+    if (name) { app.image = name; app.noDot = true; }   // 選んだ写真を、表示名が同じドットアイコンより優先
     return;
   }
   if (k === 2) {

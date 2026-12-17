@@ -585,11 +585,28 @@ const CASES = {
   const saved = mine && FILES.get('/icloud/launcher/icons/' + mine.image);
   check('LAUNCHER 自分で入れる：ショートカット＋写真から選んだ画像（正方形 180px に切り抜いて保存）', !!saved && saved.size.width === 180 && saved.size.height === 180
     && mine.url === 'shortcuts://run-shortcut?name=' + encodeURIComponent('ゲーム') && !mine.style, JSON.stringify(mine));
+  check('LAUNCHER 写真を選ぶと noDot（表示名が同じドットアイコンより写真）', !!mine && mine.noDot === true, JSON.stringify(mine));
   r = await run({ file: L, family: 'medium', now: T(1, 10), param: '勉強' });
   const tiles = n => (n.children || []).flatMap(c => (c.kind === 'image' ? [c] : tiles(c)));
   check('LAUNCHER 自分の画像はタイルいっぱいに表示（線画・地の色なし）', tiles(r.w).some(i => !i.symbol && i.imageSize.width === 38), dump(r.w).split('\n').filter(l => l.includes('[')).slice(-3).join(' / '));
   await edit([async tb => { await tap(tb, 'セット：すべて'); await tap(tb, 'GAME'); }], { sheets: [0, 2, 5] });
   check('LAUNCHER アイコンを線画に戻すと画像は外れる', !JSON.parse(FILES.get('/icloud/launcher/sets.json')).find(x => x.name === '勉強').apps.find(a => a.label === 'GAME').image);
+  {
+    // 前に写真を選んだだけのアプリ（noDot なし）は、表示名にドットアイコンがあればドット（2026-12-17 ユーザー指摘「変わってない」：
+    // COOP・RKTNPAY・ENGBAT が前の写真のままだった）。写真を選び直した（noDot）アプリと、ドットが無いアプリは写真
+    const keep = FILES.get('/icloud/launcher/sets.json');
+    FILES.set('/icloud/launcher/icons/old-coop.png', shot(180, 180, [], [0, 0, 0], 'oldcoop'));
+    FILES.set('/icloud/launcher/icons/my-turtle.png', shot(180, 180, [], [0, 0, 0], 'myturtle'));
+    FILES.set('/icloud/launcher/icons/my-game.png', shot(180, 180, [], [0, 0, 0], 'mygame'));
+    FILES.set('/icloud/launcher/sets.json', JSON.stringify([{ name: '写真', apps: [
+      { label: 'COOP', icon: 'building.2', url: 'https://example.com/coop', image: 'old-coop.png' },
+      { label: 'ENGBAT', icon: 'dot:engbat', url: 'https://example.com/engbat', image: 'my-turtle.png', noDot: true },
+      { label: 'GAME', icon: 'star', url: 'game://', image: 'my-game.png' }] }]));
+    const ts = tiles((await run({ file: L, family: 'medium', now: T(1, 10), param: '写真' })).w);
+    check('LAUNCHER 前の写真よりドットアイコン（COOP）／選び直した写真（ENGBAT）とドットの無いアプリ（GAME）は写真',
+      ts.length === 3 && ts[0].src.ops.length > 40 && ts[1].src.name === 'myturtle' && ts[2].src.name === 'mygame', ts.map(i => i.src.name || (i.src.ops || []).length).join());
+    FILES.set('/icloud/launcher/sets.json', keep);
+  }
   await edit([async tb => { await tap(tb, 'セット：すべて'); btn(tb, 'GAME', '✕'); }], { sheets: [0] });
 
   // 名前変更・使えない名前・削除・初期化
