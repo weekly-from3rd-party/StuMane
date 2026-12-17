@@ -19,6 +19,7 @@
    ・まだ無いスクリプトは、足すかどうかを聞きます
    ・このスクリプト自身も、新しい版があれば一緒に置き換えます
    ・ホーム画面のウィジェットは、iOS が描き直したときに新しくなります
+     （すぐ見たいときは、ウィジェットを長押し →「ウィジェットを編集」で開いて閉じる）
    ・登録した予定・習慣・セットなど（iCloud の設定ファイル）はそのまま
    ============================================================ */
 
@@ -42,7 +43,8 @@ async function fetchText(url) {
 // API の回数制限などで取れなければ main をそのまま使う
 async function latestCommit() {
   try {
-    const req = new Request("https://api.github.com/repos/" + REPO + "/commits/" + BRANCH);
+    // ?t= は端末の一時保存で古い答えをつかまないため（2026-12-17：「すでに最新です」なのに反映されないことがあった）
+    const req = new Request("https://api.github.com/repos/" + REPO + "/commits/" + BRANCH + "?t=" + Date.now());
     req.headers = { Accept: "application/vnd.github+json" };
     req.timeoutInterval = 20;
     const j = await req.loadJSON();
@@ -162,10 +164,10 @@ async function main() {
   const missing = ok.filter(g => !g.exists);
   const same = ok.filter(g => g.exists && g.old === g.text && !g.it.self);
   const names = gs => gs.map(g => g.it.name).join("・");
-  const after = "\n\nホーム画面のウィジェットは、iOS が描き直したときに新しくなります。";
+  const after = "\n\nホーム画面のウィジェットは、iOS が描き直したときに新しくなります。すぐ見たいときは、ウィジェットを長押し →「ウィジェットを編集」で開いて閉じてください。";
 
   if (!changed.length && !missing.length) {
-    await say("すでに最新です", headLine + (same.length ? "\n\n変わりなし：" + names(same) : ""));
+    await say("すでに最新です", headLine + (same.length ? "\n\n変わりなし：" + names(same) : "") + after);
     return;
   }
 

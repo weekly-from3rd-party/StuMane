@@ -15,7 +15,7 @@ function github(o = {}) {
   return url => {
     if (url.startsWith('https://api.github.com/')) {
       if (o.api === false) return { status: 403, body: '{"message":"API rate limit exceeded"}' };
-      if (url !== 'https://api.github.com/repos/weekly-from3rd-party/StuMane/commits/main') return { status: 404, body: '{"message":"Not Found"}' };
+      if (!/^https:\/\/api\.github\.com\/repos\/weekly-from3rd-party\/StuMane\/commits\/main\?t=\d+$/.test(url)) return { status: 404, body: '{"message":"Not Found"}' };   // 一時保存を避ける ?t= つき
       return { status: 200, body: JSON.stringify({ sha: SHA, commit: { message: 'V2（NOTHING.SYSTEM）を正式版に\n\n本文', committer: { date: '2026-12-17T03:04:13Z' } } }) };
     }
     const m = url.match(/^https:\/\/raw\.githubusercontent\.com\/weekly-from3rd-party\/StuMane\/([^/]+)\/scriptable\/(.+)$/);
@@ -171,7 +171,7 @@ const isOld = (root, n) => FILES.get(root + '/' + n + '.js') === HEADER + '\n// 
     const r = await up({ net: github(), alerts: [0, 0] });
     const msgs = alertsOf(r);
     check('UPDATE すでに最新：確認を出さず「すでに最新です」だけ・何も書かない', msgs.length === 1
-      && /^alert「すでに最新です」GitHub の最新版（12\/17 \d\d:\d\d）\n「V2（NOTHING.SYSTEM）を正式版に」\n\n変わりなし：calendar・countdown・todo・habit・clock・launcher・hourglass・dashboard・tilt-clock$/.test(msgs[0])
+      && /^alert「すでに最新です」GitHub の最新版（12\/17 \d\d:\d\d）\n「V2（NOTHING.SYSTEM）を正式版に」\n\n変わりなし：calendar・countdown・todo・habit・clock・launcher・hourglass・dashboard・tilt-clock\n\nホーム画面のウィジェットは.*「ウィジェットを編集」で開いて閉じてください。$/.test(msgs[0])
       && MAN.every(s => isNew('/icloud', s)), msgs[0]);
   }
 

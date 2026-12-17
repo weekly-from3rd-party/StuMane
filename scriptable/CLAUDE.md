@@ -224,6 +224,7 @@ iPhone と iPad（11 インチ）に置く自作のカレンダーウィジェ�
 - 置き場所は `module.filename`（このスクリプト）と同じフォルダ。iCloud の書類フォルダと同じなら `FileManager.iCloud()`（読む前に `downloadFileFromiCloud`）、違えば `FileManager.local()`。`module` が無ければ iCloud（使えなければ端末）
 - manifest の名前・ファイル名は形を検査（`/`・`\`・`:`・先頭の `.` を拒否、ファイル名は `英数.js`）。フォルダの外には書かない
 - **GitHub に送れていない変更は update では取れない**。push が失敗したら、そのことと「update ではまだ取れない（送ったファイルで貼り替える）」をユーザーに伝える
+- API の URL に `?t=時刻` を付けて、端末の一時保存で古いコミットをつかまないようにした。結果（「最新にしました」「すでに最新です」とも）に、ホーム画面ですぐ見る方法（ウィジェットを長押し →「ウィジェットを編集」で開いて閉じる）を添える（2026-12-17 ユーザー指摘「反映されない」。原因はランチャーの描き直しが 1 日 1 回だったこと。update では「すでに最新です」と出ていた）
 - ウィジェットとして置かれたときは案内の文字だけ（取りに行かない）
 - テスト `test/update.js`（npm test に入れた）。harness に `Request`（`run({ net: url => ({ status, body }) })`、null でつながらない。`req.response.statusCode`・`loadString`・`loadJSON`）と `module`（`run({ module: パス })`、既定 `/icloud/<scriptName>.js`、null で無し）を足し、書類フォルダ（`/docs`・`/icloud`）そのものは最初からあることにした。**実機未確認**（`module.filename` の値、iCloud の書類フォルダのパスの一致）
 
