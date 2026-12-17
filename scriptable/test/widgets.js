@@ -131,7 +131,10 @@ const CASES = {
       const big = async param => dump((await run(Object.assign({ file: f, family: 'large', now: T(0, 10, 30), param }, o))).w);
       const a = await big(''), b = await big('日付なし,クリア');
       const dots = x => (x.match(/\[DOT/g) || []).length;
-      check('日付なし ' + f + '：大の日付の見出しが消え、中身はそのまま', !b.includes('"UPD') && !b.includes('"MON"') && a.includes('"MON"') && b.includes(word) && dots(b) < dots(a), dots(a) + '→' + dots(b));
+      // TODO（V2）は見出しが「済み/全部」のドットなので、消えるのは日付（MON 10.05）だけ
+      const ok = f === 'todo-widget.js' ? a.includes('"MON 10.05"') && !b.includes('10.05') && b.includes(word) && dots(b) === dots(a)
+        : !b.includes('"UPD') && !b.includes('"MON"') && a.includes('"MON"') && b.includes(word) && dots(b) < dots(a);
+      check('日付なし ' + f + '：大の日付の見出しが消え、中身はそのまま', ok, dots(a) + '→' + dots(b));
     }
     reset();
   }
@@ -228,11 +231,17 @@ const CASES = {
   t = dump(r.w);
   const order = ['レポート提出', '洗濯', 'ゼミ資料を印刷', 'メール返信', '牛乳を買う'].map(s => t.indexOf(s));
   check('TODO 並び順：期限切れ → 時刻あり → 日付だけ', order.every((v, i) => v > 0 && (!i || v > order[i - 1])), order.join(','));
-  check('TODO 期限切れは LATE・最も急ぐ 1 件だけ赤', (t.match(/#ff3b30/g) || []).length === 2 && /"LATE"  <mediumMono 11.5 #ff3b30>/.test(t));
+  check('TODO 期限切れは LATE・最も急ぐ 1 件だけ赤（時刻の文字と輪）', (t.match(/#d71921/g) || []).length === 1 && /"LATE"  <mediumMono 11.5 #d71921>/.test(t));
   check('TODO 残り件数と完了（1/6）', t.includes('"1/6"'));
   r = await run({ file: 'todo-widget.js', family: 'medium', now: T(0, 10, 30), reminders: REM.A, param: '買い物' });
   t = dump(r.w);
   check('TODO Parameter でリストを絞り込み', t.includes('牛乳を買う') && !t.includes('洗濯'));
+  {
+    const lw = (await run({ file: 'todo-widget.js', family: 'large', now: T(0, 10, 30), reminders: REM.A })).w, lt = dump(lw);
+    const struck = []; const walk = n => (n.children || []).forEach(c => { if (c.backgroundImage) struck.push(c); walk(c); }); walk(lw);
+    check('TODO 済んだもの（今日完了）は未完の下に、灰色＋取り消し線（文字の背景に横線の画像）', struck.length === 1 && struck[0].children[0].text === '済み' && struck[0].children[0].textColor.hex === '#666666'
+      && lt.indexOf('"済み"') > lt.indexOf('"牛乳を買う"') && lt.indexOf('"済み"') < lt.indexOf('TOMORROW'), struck.length + ' ' + lt.slice(0, 200));
+  }
   r = await run({ file: 'todo-widget.js', family: 'large', now: T(0, 10, 30), reminders: REM.MANY });
   t = dump(r.w);
   check('TODO 大：入りきらない分は +N件、明日の欄も残る', /"\+\d+件"/.test(t) && t.includes('明日の用事'));
@@ -628,7 +637,7 @@ const CASES = {
   const cal1 = 'calshow:' + Math.floor(T(1, 0).getTime() / 1000 - 978307200);
   check('TODO 大：明日の欄はカレンダーの明日', urls(r.w).join(' ') === cal1 && r.w.url === 'x-apple-reminderkit://', urls(r.w).join(' '));
   r = await run({ file: 'todo-widget.js', family: 'medium', now: T(0, 10, 30), reminders: REM.A.slice(0, 2).concat(REM.A.slice(5)) });
-  check('TODO 中：明日の区切りと行はカレンダーの明日', urls(r.w).length >= 2 && urls(r.w).every(x => x === cal1), urls(r.w).join(' '));
+  check('TODO 中：明日の区切りと行はカレンダーの明日', urls(r.w).length >= 1 && urls(r.w).every(x => x === cal1), urls(r.w).join(' '));
   r = await run({ file: 'countdown-widget.js', family: 'large', now: T(0, 10, 30) });
   check('COUNTDOWN 大：今年の帯はカレンダーの今日', urls(r.w).includes('calshow:' + Math.floor(T(0, 10, 30).getTime() / 1000 - 978307200)), urls(r.w).join(' '));
 

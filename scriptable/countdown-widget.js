@@ -1074,7 +1074,7 @@ function fixedText(parent, str, font, color, width) {
 
 function addNote(parent, text, indent, font, color) {
   const s = hstack(parent);
-  if (indent) s.addSpacer(indent);
+  if (indent) hgap(s, indent);
   addText(s, text, font, color);
   s.addSpacer();
 }

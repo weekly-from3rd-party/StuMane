@@ -81,6 +81,8 @@ function node(n, parentDir, ctx) {
   if (h) st.push('align-items:' + ({ top: 'flex-start', bottom: 'flex-end', center: 'center' }[n.al] || 'flex-start'), 'justify-content:center');
   else st.push('align-items:flex-start;justify-content:center');
   if (n.backgroundColor && !ctx.lock) st.push('background:' + rgba(n.backgroundColor));
+  // スタックの背景画像（取り消し線など）：枠いっぱいに引き伸ばす
+  if (n.backgroundImage && n.backgroundImage.draw && n.kind === 'stack') st.push(`background-image:url('data:image/svg+xml;utf8,${encodeURIComponent(svg(n.backgroundImage, n.backgroundImage.size.width, n.backgroundImage.size.height).replace('preserveAspectRatio="xMidYMid meet"', 'preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"'))}');background-size:100% 100%`);
   if (n.cornerRadius) st.push(`border-radius:${n.cornerRadius}px;overflow:hidden`);
   st.push('box-sizing:border-box');
   return `<div style="${st.join(';')}">${n.children.map(c => node(c, n.dir, ctx)).join('')}</div>`;

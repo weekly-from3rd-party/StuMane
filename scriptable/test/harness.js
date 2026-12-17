@@ -87,7 +87,7 @@ class WebView {
 }
 const ALLOW = { text: ['kind', 'text', 'font', 'textColor', 'textOpacity', 'lineLimit', 'minimumScaleFactor', 'url'],
   date: ['kind', 'date', 'style', 'align', 'font', 'textColor', 'textOpacity', 'lineLimit', 'minimumScaleFactor', 'url'], image: ['kind', 'imageSize', 'symbol', 'tintColor', 'imageOpacity', 'url'], spacer: ['kind', 'length'],
-  stack: ['kind', 'dir', 'children', 'padding', 'size', 'backgroundColor', 'spacing', 'url', 'cornerRadius'],
+  stack: ['kind', 'dir', 'children', 'padding', 'size', 'backgroundColor', 'backgroundImage', 'spacing', 'url', 'cornerRadius'],
   widget: ['kind', 'dir', 'children', 'padding', 'backgroundColor', 'backgroundImage', 'spacing', 'url', 'refreshAfterDate', 'addAccessoryWidgetBackground'] };
 // URL：calshow は秒数、scriptable は run?scriptName=…&k=v、それ以外は「スキーム:」で始まり空白を含まない
 const okUrl = u => typeof u === 'string' && (/^calshow:\d+$/.test(u) || /^scriptable:\/\/\/run\?scriptName=[^&\s]+(&\w+=[^&\s]+)*$/.test(u)
