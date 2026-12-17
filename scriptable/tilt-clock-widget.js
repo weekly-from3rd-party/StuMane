@@ -42,31 +42,42 @@ const TURN = PARAMS.some(p => /^(右|right)$/i.test(p)) ? "right"
 const STYLES = { "小数": "decimal", "23.5": "decimal", decimal: "decimal", "時刻": "colon", "23:30": "colon", colon: "colon", "半": "half", half: "half" };
 const STYLE = PARAMS.map(p => STYLES[p.toLowerCase()]).find(Boolean) || STYLES[CONFIG.style] || "decimal";
 
-// ---------- 色（Nothing デザインテンプレ：白基調） ----------
+// ---------- 色（NOTHING.SYSTEM V2：白・インク・赤 1 つ。2026-12-17） ----------
+// V2 は消えている点を描かない（ghost は半の印の「消えている」だけに使う）
 const PALETTES = {
-  light: { bg: new Color("#ffffff"), ink: new Color("#0d0d0d"), ghost: new Color("#0d0d0d", 0.08) },
-  dark:  { bg: new Color("#0f0f0f"), ink: new Color("#f2f2f2"), ghost: new Color("#ffffff", 0.08) },
+  light: { bg: new Color("#ffffff"), ink: new Color("#111111"), ghost: new Color("#e4e4e4"), accent: new Color("#d71921") },
+  dark:  { bg: new Color("#0f0f0f"), ink: new Color("#f2f2f2"), ghost: new Color("#2a2a2a"), accent: new Color("#d71921") },
 };
 // ロック画面は iOS が単色に塗り直すので、白の濃淡で描く
 const LOCK = { ink: Color.white(), ghost: new Color("#ffffff", 0.18) };
 const P = PALETTES[THEME] || PALETTES.light;
 
-// 5×7 ドットマトリクス（数字と小数点）
+// 5×7 のドット文字（V2：四角いドット。数字は PDF の形。「.」「:」は 2×2 の四角・2026-12-17 ユーザー指定）
 const GLYPHS = {
-  "0": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
-  "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-  "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
-  "3": ["01110", "10001", "00001", "00110", "00001", "10001", "01110"],
+  "0": ["00100", "01010", "10001", "10001", "10001", "01010", "00100"],
+  "1": ["00100", "01100", "10100", "00100", "00100", "00100", "11111"],
+  "2": ["01110", "10001", "00001", "00110", "01000", "10000", "11111"],
+  "3": ["11111", "00001", "00010", "00110", "00001", "10001", "01110"],
   "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-  "5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+  "5": ["11111", "10000", "10110", "11001", "00001", "10001", "01110"],
   "6": ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
-  "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+  "7": ["11111", "00001", "00010", "00010", "00100", "01000", "01000"],
   "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
   "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
-  ".": ["0", "0", "0", "0", "0", "0", "1"],
-  ":": ["0", "0", "1", "0", "1", "0", "0"],
+  ".": ["0000", "0000", "0000", "0000", "0000", "0110", "0110"],
+  ":": ["0000", "0110", "0110", "0000", "0110", "0110", "0000"],
   "*": ["0", "0", "0", "1", "0", "0", "0"],   // 半の印（点いている）
   "o": ["0", "0", "0", "0", "0", "0", "0"],   // 半の印（消えている）
+};
+
+// ホーム画面の「● BEDTIME」（PDF「07 — TILT · S」。文字も回すので小さいドット文字で描く）
+const LETTERS = {
+  B: ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
+  E: ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+  D: ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
+  T: ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
+  I: ["111", "010", "010", "010", "010", "010", "111"],
+  M: ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
 };
 
 // 描く枠（pt）。長方形・円形は小さい機種にも収まる大きさにしておく
@@ -102,7 +113,7 @@ function makeWidget(family, now) {
   const row = w.addStack();
   row.layoutHorizontally();
   row.addSpacer();
-  const img = row.addImage(tilted(lines, frame, lock ? LOCK : P));
+  const img = row.addImage(tilted(lines, frame, lock ? LOCK : P, !lock));
   img.imageSize = frame;
   row.addSpacer();
   return w;
@@ -136,29 +147,31 @@ function nextHalf(now) {
 // ============================================================
 // 90 度回したドット文字
 // ============================================================
-// 寝た姿勢から見た枠（縦長）で文字を並べ、それを 90 度回して frame に描く
-function tilted(lines, frame, colors) {
+// 寝た姿勢から見た枠（縦長）で文字を並べ、それを 90 度回して frame に描く。点は四角（V2）。
+// label＝ホーム画面：数字の下に「● BEDTIME」（赤）を小さく添える
+function tilted(lines, frame, colors, label) {
   const vw = frame.height, vh = frame.width;           // 寝た姿勢から見た幅・高さ
   const cols = lines.map(lineCols);
   const widest = Math.max(...cols);
   const gap = lines.length > 1 ? 1.5 : 0;               // 行の間（ドット何個ぶん）
-  const p = Math.min(vw / widest, vh / (7 * lines.length + gap * (lines.length - 1)));
+  const lp = label ? Math.min(vw / 52, 2.2) : 0;        // 「● BEDTIME」の 1 マス（約 47 マスの幅）
+  const labelH = label ? lp * 7 + lp * 5 : 0;           // 文字の高さ＋数字との間
+  const p = Math.min(vw / widest, (vh - labelH) / (7 * lines.length + gap * (lines.length - 1)));
   const blockH = p * (7 * lines.length + gap * (lines.length - 1));
 
   const dc = new DrawContext();
   dc.size = frame;
   dc.opaque = false;
   dc.respectScreenScale = true;
-  const d = p * 0.8;
-  const dot = (u, v, color) => {
+  const at = (u, v) => ({ x: TURN === "right" ? frame.width - v : v, y: TURN === "right" ? u : frame.height - u });
+  const dot = (u, v, color, q) => {
     // 寝た姿勢の座標 (u, v) → 画面の座標。左に 90 度：上が左へ／右に 90 度：上が右へ
-    const x = TURN === "right" ? frame.width - v : v;
-    const y = TURN === "right" ? u : frame.height - u;
+    const s = (q || p) * 0.86, c = at(u, v);
     dc.setFillColor(color);
-    dc.fillEllipse(new Rect(x - d / 2, y - d / 2, d, d));
+    dc.fillRect(new Rect(c.x - s / 2, c.y - s / 2, s, s));
   };
 
-  let top = (vh - blockH) / 2;
+  let top = (vh - blockH - labelH) / 2;
   lines.forEach((line, li) => {
     // 1 行目は中央、2 行目（.5）は右寄せ
     let left = li === 0 ? (vw - cols[li] * p) / 2 : (vw + cols[0] * p) / 2 - cols[li] * p;
@@ -168,17 +181,29 @@ function tilted(lines, frame, colors) {
       const gw = g[0].length;
       for (let r = 0; r < 7; r++) {
         for (let c = 0; c < gw; c++) {
-          dot(left + (c + 0.5) * p, top + (r + 0.5) * p, g[r][c] === "1" ? colors.ink : colors.ghost);
+          // 消えている点は描かない（V2）。半の印「o」（30 分前）だけは薄い点で場所を示す
+          if (g[r][c] === "1") dot(left + (c + 0.5) * p, top + (r + 0.5) * p, colors.ink);
+          else if (g === GLYPHS["o"] && r === 3) dot(left + (c + 0.5) * p, top + (r + 0.5) * p, colors.ghost);
         }
       }
-      left += gw * p;
-      if (gi < glyphs.length - 1) {
-        for (let r = 0; r < 7; r++) dot(left + 0.5 * p, top + (r + 0.5) * p, colors.ghost);
-        left += p;
-      }
+      left += (gw + 1) * p;
     });
     top += p * (7 + gap);
   });
+  if (label) {
+    // 数字の左端にそろえて「● BEDTIME」（赤）
+    top += lp * 5 - p * gap;
+    let left = Math.max(0, Math.min((vw - widest * p) / 2, vw - lp * 47));   // 「● BEDTIME」の幅は約 47 マス
+    const c = at(left + lp * 2.5, top + lp * 3.5), r = lp * 2.2;
+    dc.setFillColor(colors.accent);
+    dc.fillEllipse(new Rect(c.x - r, c.y - r, r * 2, r * 2));
+    left += lp * 8;
+    "BEDTIME".split("").forEach(ch => {
+      const g = LETTERS[ch];
+      g.forEach((row, rr) => { for (let cc = 0; cc < row.length; cc++) if (row[cc] === "1") dot(left + (cc + 0.5) * lp, top + (rr + 0.5) * lp, colors.accent, lp); });
+      left += (g[0].length + 1) * lp;
+    });
+  }
   return dc.getImage();
 }
 

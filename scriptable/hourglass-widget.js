@@ -56,15 +56,15 @@ applyParams(PARAMS);
 const NO_DATE = PARAMS.some(p => /^(日付なし|nodate)$/i.test(p));
 const WEEK = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
-// ---------- 色（Nothing デザインテンプレ：白基調） ----------
+// ---------- 色（NOTHING.SYSTEM V2：白・インク・赤 1 つ。2026-12-17 ユーザー依頼「このデザインで新調」） ----------
 const PALETTES = {
   light: {
-    bg: new Color("#ffffff"), ink: new Color("#0d0d0d"), dim: new Color("#5c5c59"),
-    faint: new Color("#0d0d0d", 0.5), ghost: new Color("#0d0d0d", 0.08), accent: new Color("#ff3b30"),
+    bg: new Color("#ffffff"), ink: new Color("#111111"), dim: new Color("#666666"),
+    faint: new Color("#999999"), line: new Color("#dddddd"), ghost: new Color("#e4e4e4"), accent: new Color("#d71921"),
   },
   dark: {
-    bg: new Color("#0f0f0f"), ink: new Color("#f2f2f2"), dim: new Color("#a8a8a5"),
-    faint: new Color("#f2f2f2", 0.5), ghost: new Color("#ffffff", 0.08), accent: new Color("#ff3b30"),
+    bg: new Color("#0f0f0f"), ink: new Color("#f2f2f2"), dim: new Color("#9a9a9a"),
+    faint: new Color("#6e6e6e"), line: new Color("#3a3a3a"), ghost: new Color("#2a2a2a"), accent: new Color("#d71921"),
   },
 };
 // Parameter「クリア」：iOS のホーム画面「クリア」表示向け。色が消えて不透明度だけで描かれるので、
@@ -73,15 +73,16 @@ const GLASS = PARAMS.some(p => /^(クリア|glass)$/i.test(p));
 const P = (() => {
   const base = PALETTES[THEME] || PALETTES.light;
   if (!GLASS) return base;
-  const ink = THEME === "dark" ? "#f2f2f2" : "#0d0d0d";
-  return Object.assign({}, base, { faint: new Color(ink, 0.85), rule: new Color(ink, 0.5), ghost: new Color(ink, 0.3), accent: new Color(ink) });
+  const ink = THEME === "dark" ? "#f2f2f2" : "#111111";
+  return Object.assign({}, base, { faint: new Color(ink, 0.85), line: new Color(ink, 0.5), ghost: new Color(ink, 0.3), accent: new Color(ink) });
 })();
 
 // クリア表示では画像（ドット・線画）は明るさで描かれ、暗い色は消えてしまう。画像の色だけ白に置き換える
 function imgColor(c) { return GLASS ? new Color("#ffffff", c.alpha) : c; }
-// 砂時計の色：枠・砂・落ちている砂粒・空き。ロック画面は iOS が単色で塗るので白の濃淡
+// 砂時計の色：枠・砂・落ちている砂粒・空き。ロック画面は iOS が単色で塗るので白の濃淡。
+// V2（PDF「08 — HOURGLASS · S」）：ホーム画面は枠を描かず、中（空き＝薄いグレー・砂＝黒・落ちている砂粒＝赤）だけ
 const SAND = {
-  home: { frame: P.dim, sand: P.ink, grain: P.accent, empty: P.ghost, text: P.ink },
+  home: { frame: null, sand: P.ink, grain: P.accent, empty: P.ghost, text: P.ink },
   lock: { frame: new Color("#ffffff", 0.55), sand: Color.white(), grain: Color.white(), empty: new Color("#ffffff", 0.14), text: Color.white() },
 };
 
@@ -90,19 +91,19 @@ const shape = W => ({ W, neck: (W.length - 1) / 2, cap: W.slice(1, (W.length - 1
 const HG = shape([0, 7, 7, 5, 5, 3, 1, 1, 1, 3, 5, 5, 7, 7, 0]);                                  // 9×15（上下 28 粒）
 const HG_TALL = shape([0, 7, 7, 7, 5, 5, 3, 3, 1, 1, 1, 1, 1, 3, 3, 5, 5, 7, 7, 7, 0]);           // 9×21（「だけ」用・上下 39 粒）
 
-// 5×7 ドットマトリクス（数字と小数点）
+// 5×7 のドット文字（V2：四角いドット。数字は PDF の形。「.」は 2×2 の四角・2026-12-17 ユーザー指定）
 const GLYPHS = {
-  "0": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
-  "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-  "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
-  "3": ["01110", "10001", "00001", "00110", "00001", "10001", "01110"],
+  "0": ["00100", "01010", "10001", "10001", "10001", "01010", "00100"],
+  "1": ["00100", "01100", "10100", "00100", "00100", "00100", "11111"],
+  "2": ["01110", "10001", "00001", "00110", "01000", "10000", "11111"],
+  "3": ["11111", "00001", "00010", "00110", "00001", "10001", "01110"],
   "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-  "5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+  "5": ["11111", "10000", "10110", "11001", "00001", "10001", "01110"],
   "6": ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
-  "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+  "7": ["11111", "00001", "00010", "00010", "00100", "01000", "01000"],
   "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
   "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
-  ".": ["0", "0", "0", "0", "0", "0", "1"],
+  ".": ["0000", "0000", "0000", "0000", "0000", "0110", "0110"],
 };
 
 // ============================================================
@@ -143,20 +144,25 @@ async function makeWidget(family, sample) {
     return w;
   }
   if (family === "small") {
-    w.setPadding(13, 14, 12, 14);
+    w.setPadding(14, 14, 12, 14);
     if (TURN) return tiltedWidget(w, S, new Size(120, 120), SAND.home);
-    const top = hstack(w);
-    top.centerAlignContent();
-    addText(top, title(S), mono(10.5, "semibold"), P.ink);
-    top.addSpacer();
-    addText(top, S.mode === "idle" ? "" : "→ " + hm(S.end), mono(10.5), P.dim);
-    w.addSpacer(6);
-    centered(w, image(S, null, null, 5, SAND.home));
-    w.addSpacer();
-    const b = hstack(w);
-    b.addSpacer();
-    bigTime(b, S, mono(20, "semibold"), "center");
-    b.addSpacer();
+    // PDF「08 — HOURGLASS · S」：左に砂時計、右に残り時間・LEFT・赤い「/全体」。残り時間は動くのでタイマー表示（PDF のルール 06）
+    const row = hstack(w);
+    row.centerAlignContent();
+    addImage(row, image(S, null, null, 7.6, SAND.home));
+    hgap(row, 10);
+    const col = vstack(row);
+    col.size = new Size(Math.floor(widgetBox("small").w - 28 - 9 * 7.6 - 10), 0);
+    leftLine(col, r => addText(r, title(S), mono(10.5, "semibold"), P.dim).minimumScaleFactor = 0.7);
+    col.addSpacer(6);
+    leftLine(col, r => bigTime(r, S, mono(18, "semibold"), "left"));
+    col.addSpacer(4);
+    leftLine(col, r => addText(r, S.mode === "run" ? "LEFT" : S.mode === "done" ? "DONE" : "READY", mono(10.5), P.dim));
+    if (S.mode !== "idle") {
+      col.addSpacer(4);
+      leftLine(col, r => addText(r, "/" + total(S), mono(13, "semibold"), P.accent));
+    }
+    row.addSpacer();
     return w;
   }
   // 中・大：左に大きな砂時計、右に文字。大は上に日付の行、中は右の列のいちばん上に日付
@@ -184,9 +190,13 @@ async function makeWidget(family, sample) {
   col.addSpacer();
   const left = hstack(col);
   left.centerAlignContent();
-  addText(left, "LEFT", mono(9, "semibold"), P.dim);
-  left.addSpacer(6);
+  addText(left, "LEFT", mono(10, "semibold"), P.dim);
+  hgap(left, 6);
   addText(left, Math.round(S.frac * 100) + "%", mono(12.5, "semibold"), P.ink);
+  if (S.mode !== "idle") {
+    hgap(left, 10);
+    addText(left, "/" + total(S), mono(12.5, "semibold"), P.accent);
+  }
   row.addSpacer();
   if (big) w.addSpacer();
   return w;
@@ -222,6 +232,12 @@ function bigTime(parent, S, font, align, color) {
   if (align === "center") d.centerAlignText();
   else d.leftAlignText();
   return d;
+}
+
+// 全体の長さ：「25」（分）／2 時間以上は「6H」
+function total(S) {
+  const min = Math.round((S.end - S.start) / 60000);
+  return min >= 120 ? (Math.round(min / 30) / 2) + "H" : String(min);
 }
 
 function title(S) {
@@ -277,7 +293,8 @@ function image(S, label, frame, pitch, colors, tilted, form) {
       y = TURN === "right" ? u : size.height - u;
     }
     dc.setFillColor(imgColor(m.color));
-    dc.fillEllipse(new Rect(x - m.d / 2, y - m.d / 2, m.d, m.d));
+    if (m.sq) dc.fillRect(new Rect(x - m.d / 2, y - m.d / 2, m.d, m.d));   // ドット数字は四角（V2）
+    else dc.fillEllipse(new Rect(x - m.d / 2, y - m.d / 2, m.d, m.d));
   });
   return dc.getImage();
 }
@@ -314,17 +331,15 @@ function fillCells(rows, n, W) {
   return set;
 }
 
+// ドット数字（V2：四角い点・消えている点は描かない）
 function textMarks(marks, text, x0, y0, q, colors) {
   let x = x0;
   text.split("").forEach((ch, i) => {
     const g = GLYPHS[ch] || GLYPHS["0"];
-    if (i) {
-      for (let r = 0; r < 7; r++) marks.push({ x: x + 0.5 * q, y: y0 + (r + 0.5) * q, d: q * 0.8, color: colors.empty });
-      x += q;
-    }
+    if (i) x += q;
     for (let r = 0; r < 7; r++) {
       for (let c = 0; c < g[0].length; c++) {
-        marks.push({ x: x + (c + 0.5) * q, y: y0 + (r + 0.5) * q, d: q * 0.8, color: g[r][c] === "1" ? colors.text : colors.empty });
+        if (g[r][c] === "1") marks.push({ x: x + (c + 0.5) * q, y: y0 + (r + 0.5) * q, d: q * 0.86, color: colors.text, sq: true });
       }
     }
     x += g[0].length * q;
@@ -463,6 +478,18 @@ function centered(parent, img) {
 }
 
 function hstack(parent) { const s = parent.addStack(); s.layoutHorizontally(); return s; }
+// ウィジェットの枠の大きさ（実寸は取れないので、画面の大きさから機種別の表で選ぶ。DASHBOARD の枠ではその幅）
+function widgetBox(family) {
+  if (typeof __DASH__ !== "undefined" && __DASH__.width) return { w: __DASH__.width, h: family === "medium" || family === "small" ? 170 : 342 };
+  let z = { width: 393, height: 852 }, pad = false;
+  try { z = Device.screenSize(); pad = Device.isPad(); } catch (e) { /* 既定のまま */ }
+  const short = Math.min(z.width, z.height), long = Math.max(z.width, z.height);
+  const t = pad ? [155, 342, 342] : short >= 428 ? [170, 364, 382] : short >= 390 ? [158, 338, 354] : long >= 812 ? [155, 329, 345] : [148, 321, 324];
+  return { w: family === "small" ? t[0] : family === "extraLarge" ? 715 : t[1], h: family === "large" || family === "extraLarge" ? t[2] : t[0] };
+}
+// 横の固定の間（固定スペーサーは高さの見積もりで高さとして数えられるので、幅だけの空スタックを使う）
+function hgap(parent, w) { const g = parent.addStack(); g.size = new Size(w, 0); return g; }
+function leftLine(parent, add) { const r = hstack(parent); const x = add(r); r.addSpacer(); return x; }
 function vstack(parent) { const s = parent.addStack(); s.layoutVertically(); return s; }
 
 // クリアのときは 1 段太く、11pt 未満の小さい文字は 1pt 大きく

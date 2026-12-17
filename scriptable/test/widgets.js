@@ -455,12 +455,12 @@ const CASES = {
   check('HOURGLASS 2:00 時点：残り 4:00:00・67%・00:00 → 06:00', t.includes('{4:00:00') && t.includes('"67%"') && t.includes('"00:00 → 06:00"') && t.includes('"6:00 まで"'), t);
   check('HOURGLASS 砂 1 粒ぶん（約 13 分）で描き直す', Math.abs(r.w.refreshAfterDate - T(1, 2, 0) - 6 * 3600000 / 28) < 1000);
   check('HOURGLASS タップでショートカット「砂時計」を開く', r.w.url === 'shortcuts://run-shortcut?name=' + encodeURIComponent('砂時計'));
-  const sandLit = img => img.ops.filter(o => o.c.hex === '#0d0d0d' && o.c.alpha === 1).length;
+  const sandLit = img => img.ops.filter(o => o.c.hex === '#111111' && o.c.alpha === 1).length;
   const hgImg = x => x.w.children[0].children.find(c => c.kind === 'image').src;
   const lit2 = sandLit(hgImg(await run({ file: HG, family: 'medium', now: T(1, 2, 0) })));
   const lit5 = sandLit(hgImg(await run({ file: HG, family: 'medium', now: T(1, 5, 0) })));
   check('HOURGLASS 砂の数は上下合わせて 28 のまま', lit2 === 28 && lit5 === 28, lit2 + ' / ' + lit5);
-  check('HOURGLASS 落ちている砂粒だけ赤', hgImg(r).ops.filter(o => o.c.hex === '#ff3b30').length === 1);
+  check('HOURGLASS 落ちている砂粒だけ赤', hgImg(r).ops.filter(o => o.c.hex === '#d71921').length === 1);
   r = await run({ file: HG, family: 'accessoryInline', now: T(1, 7, 0) });
   check('HOURGLASS 終わったら DONE（インラインは「終了」）', r.w.children[0].text === '砂時計 06:00 終了', r.w.children[0].text);
   r = await run({ file: HG, family: 'accessoryInline', now: T(1, 19, 0) });
@@ -489,7 +489,7 @@ const CASES = {
   const xs = only.ops.map(o => o.r.x + o.r.width / 2);
   check('HOURGLASS「だけ」：縦長の砂時計（9×21）を長方形いっぱいに横倒しで描く', Math.max(...xs) - Math.min(...xs) > 130 && only.ops.length === onlyR.ops.length,
     (Math.max(...xs) - Math.min(...xs)).toFixed(0) + 'pt');
-  check('HOURGLASS「だけ」：砂は上下合わせて 39 粒・落ちている砂粒だけ赤', sandLit(onlyHome) === 39 && onlyHome.ops.filter(o => o.c.hex === '#ff3b30').length === 1, String(sandLit(onlyHome)));
+  check('HOURGLASS「だけ」：砂は上下合わせて 39 粒・落ちている砂粒だけ赤', sandLit(onlyHome) === 39 && onlyHome.ops.filter(o => o.c.hex === '#d71921').length === 1, String(sandLit(onlyHome)));
   check('HOURGLASS「だけ」：左と右は 180 度反対向き', ctr(only, (x, y) => [150 - x, 62 - y]) === ctr(onlyR, (x, y) => [x, y]));
   check('HOURGLASS 回した表示は枠の中に収まる', [only, onlyR].every(img => img.ops.every(o => o.r.x >= -0.01 && o.r.y >= -0.01 && o.r.x + o.r.width <= 150.01 && o.r.y + o.r.height <= 62.01)) && [tl, tr].every(img => img.ops.every(o => o.r.x >= -0.01 && o.r.y >= -0.01 && o.r.x + o.r.width <= 150.01 && o.r.y + o.r.height <= 62.01)));
 
