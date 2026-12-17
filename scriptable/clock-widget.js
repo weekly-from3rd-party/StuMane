@@ -65,17 +65,17 @@ const OPEN = "clock-" + ({ alarm: 1, worldclock: 1, timer: 1, stopwatch: 1 }[CON
 // 中・大・特大は場所ごとに開く画面を分ける（小・ロック画面は OPEN だけ）
 const TAP = { time: "clock-alarm://", hours: "clock-timer://", world: "clock-worldclock://" };
 
-// ---------- 色（Nothing デザインテンプレ：白基調） ----------
+// ---------- 色（NOTHING.SYSTEM V2：白・インク・赤 1 つ。2026-12-17 ユーザー依頼「このデザインで新調」） ----------
 const PALETTES = {
   light: {
-    bg: new Color("#ffffff"), ink: new Color("#0d0d0d"), dim: new Color("#5c5c59"),
-    faint: new Color("#0d0d0d", 0.5), rule: new Color("#0d0d0d", 0.16),
-    ghost: new Color("#0d0d0d", 0.08), accent: new Color("#ff3b30"),
+    bg: new Color("#ffffff"), ink: new Color("#111111"), dim: new Color("#666666"),
+    faint: new Color("#999999"), line: new Color("#dddddd"),
+    ghost: new Color("#e4e4e4"), accent: new Color("#d71921"),
   },
   dark: {
-    bg: new Color("#0f0f0f"), ink: new Color("#f2f2f2"), dim: new Color("#a8a8a5"),
-    faint: new Color("#f2f2f2", 0.5), rule: new Color("#ffffff", 0.18),
-    ghost: new Color("#ffffff", 0.08), accent: new Color("#ff3b30"),
+    bg: new Color("#0f0f0f"), ink: new Color("#f2f2f2"), dim: new Color("#9a9a9a"),
+    faint: new Color("#6e6e6e"), line: new Color("#3a3a3a"),
+    ghost: new Color("#2a2a2a"), accent: new Color("#d71921"),
   },
 };
 // Parameter「クリア」：iOS のホーム画面「クリア」表示向け。色が消えて不透明度だけで描かれるので、
@@ -84,31 +84,32 @@ const GLASS = PARAMS.some(p => /^(クリア|glass)$/i.test(p));
 const P = (() => {
   const base = PALETTES[THEME] || PALETTES.light;
   if (!GLASS) return base;
-  const ink = THEME === "dark" ? "#f2f2f2" : "#0d0d0d";
-  return Object.assign({}, base, { faint: new Color(ink, 0.85), rule: new Color(ink, 0.5), ghost: new Color(ink, 0.3), accent: new Color(ink) });
+  const ink = THEME === "dark" ? "#f2f2f2" : "#111111";
+  return Object.assign({}, base, { faint: new Color(ink, 0.85), line: new Color(ink, 0.5), ghost: new Color(ink, 0.3), accent: new Color(ink) });
 })();
 
 // クリア表示では画像（ドット・線画）は明るさで描かれ、暗い色は消えてしまう。画像の色だけ白に置き換える
 function imgColor(c) { return GLASS ? new Color("#ffffff", c.alpha) : c; }
 
 const WEEK = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-const SEC_H = 27;   // 大サイズの見出し（ラベル＋罫線）
 
-// 5×7 ドットマトリクス（数字と記号）
+// 5×7 のドット文字（V2：Doto に似せた四角いドット。消えている点は描かない。数字は PDF の形を写した）
+// 「.」「:」は 2×2 の四角（PDF は＋の形だったが、ユーザーの指定で四角に。2026-12-17）。両側に 1 列ずつ空けて数字と離す
 const GLYPHS = {
-  "0": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
-  "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-  "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
-  "3": ["01110", "10001", "00001", "00110", "00001", "10001", "01110"],
+  "0": ["00100", "01010", "10001", "10001", "10001", "01010", "00100"],
+  "1": ["00100", "01100", "10100", "00100", "00100", "00100", "11111"],
+  "2": ["01110", "10001", "00001", "00110", "01000", "10000", "11111"],
+  "3": ["11111", "00001", "00010", "00110", "00001", "10001", "01110"],
   "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-  "5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+  "5": ["11111", "10000", "10110", "11001", "00001", "10001", "01110"],
   "6": ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
-  "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+  "7": ["11111", "00001", "00010", "00010", "00100", "01000", "01000"],
   "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
   "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
-  ":": ["0", "0", "1", "0", "1", "0", "0"],
-  ".": ["0", "0", "0", "0", "0", "0", "1"],
-  "-": ["000", "000", "000", "111", "000", "000", "000"],
+  "/": ["00001", "00001", "00010", "00100", "01000", "10000", "10000"],
+  ":": ["0000", "0110", "0110", "0000", "0110", "0110", "0000"],
+  ".": ["0000", "0000", "0000", "0000", "0000", "0110", "0110"],
+  "-": ["00000", "00000", "00000", "01110", "00000", "00000", "00000"],
 };
 
 // ============================================================
@@ -144,16 +145,13 @@ async function makeWidget(family) {
   return w;
 }
 
-// ---------- 小：曜日・日付／時刻／2 都市目／24 時間の点 ----------
+// ---------- 小：曜日・日付／時刻／2 都市目／24 時間の点（12×2） ----------
 function buildSmall(w, now) {
-  w.setPadding(13, 14, 12, 14);
-  const top = hstack(w);
-  top.centerAlignContent();
-  addText(top, WEEK[now.getDay()], mono(10.5, "semibold"), P.ink);
-  top.addSpacer();
-  addText(top, md(now), mono(10.5), P.dim);
-
-  w.addSpacer(8);
+  const pad = [14, 14, 12, 14];
+  w.setPadding(pad[0], pad[1], pad[2], pad[3]);
+  const cw = widgetBox("small").w - pad[1] - pad[3];
+  leftLine(w, r => addText(r, WEEK[now.getDay()] + " " + md(now), mono(10.5), P.dim));
+  w.addSpacer(6);
   leftLine(w, r => addClock(r, now, null, mono(26, "semibold"), P.ink));
   const z = ZONES[0];
   if (z) {
@@ -161,145 +159,122 @@ function buildSmall(w, now) {
     const c = hstack(w);
     c.centerAlignContent();
     addText(c, short(z.label), mono(10.5, "semibold"), P.dim);
-    c.addSpacer(6);
+    hgap(c, 6);
     addClock(c, now, z.tz, mono(10.5), P.dim);
     c.addSpacer();
   }
-
   w.addSpacer();
-  hourDots(w, now, 12, 10);
+  leftLine(w, r => addDotGrid(r, hourStates(now), 12, Math.min(11, cw / 12)));
 }
 
-// ---------- 中：左に時刻と日付、右に世界時計と残り ----------
+// ---------- 中（PDF「05 — CLOCK · M」）：左に「THU 12.17」・時刻（タイマー表示）・世界時計 1 都市、右に 24 時間の点（6×4） ----------
+// 時刻は 1 分ごとには描き直せないので、ドットではなく iOS のタイマー表示（秒まで動く。PDF のルール 06）
 function buildMedium(w, now) {
-  w.setPadding(12, 13, 11, 13);
+  const pad = [14, 16, 12, 16];
+  w.setPadding(pad[0], pad[1], pad[2], pad[3]);
+  const cw = widgetBox("medium").w - pad[1] - pad[3];
+  const pitch = 17, gridW = 6 * pitch;
   const main = hstack(w);
-  main.topAlignContent();
-  main.spacing = 12;
-
+  main.centerAlignContent();
   const left = vstack(main);
-  left.size = new Size(150, 0);
+  left.size = new Size(Math.floor(cw - gridW - 14), 0);
   left.url = TAP.time;
-  leftLine(left, r => addText(r, CONFIG.home, mono(10, "semibold"), P.ink));
-  left.addSpacer(2);
-  leftLine(left, r => addClock(r, now, null, mono(30, "semibold"), P.ink));
-  left.addSpacer(6);
-  hourDots(left, now, 24, 6);
-  left.addSpacer();
-  if (!NO_DATE) {
-    const d = hstack(left);
-    d.centerAlignContent();
-    addDots(d, md(now), 24, P.ink);
-    d.addSpacer(8);
-    addText(d, WEEK[now.getDay()], mono(10, "semibold"), P.dim);
-    d.addSpacer();
+  if (!NO_DATE) leftLine(left, r => addText(r, WEEK[now.getDay()] + " " + md(now), mono(11), P.dim));
+  left.addSpacer(8);
+  leftLine(left, r => addClock(r, now, null, mono(34, "semibold"), P.ink));
+  left.addSpacer(8);
+  const z = ZONES[0];
+  const bt = hstack(left);
+  bt.centerAlignContent();
+  bt.url = TAP.world;
+  if (z) {
+    addText(bt, short(z.label), mono(11, "semibold"), P.ink);
+    hgap(bt, 6);
+    addText(bt, diffLabel(now, z.tz), mono(11), P.dim);
+    hgap(bt, 8);
+    addClock(bt, now, z.tz, mono(11), P.dim);
+  } else {
+    addText(bt, CONFIG.home, mono(11, "semibold"), P.ink);
+    bt.addSpacer();
   }
-
-  const rule = vstack(main);
-  rule.size = new Size(1, 0);
-  rule.backgroundColor = P.rule;
-  rule.addSpacer();
-
-  const right = vstack(main);
-  right.spacing = 8;
-  right.url = TAP.world;
-  ZONES.slice(0, 2).forEach(z => {
-    const b = vstack(right);
-    b.spacing = 2;
-    const l = hstack(b);
-    l.centerAlignContent();
-    addText(l, z.label, mono(10, "semibold"), P.dim).minimumScaleFactor = 0.7;
-    l.addSpacer(6);
-    addText(l, diffLabel(now, z.tz), mono(10), P.faint);
-    l.addSpacer();
-    leftLine(b, r => addClock(r, now, z.tz, mono(15, "semibold"), P.ink));
-  });
-  const rest = vstack(right);
-  rest.spacing = 3;
-  [["TODAY", dayRatio(now)], ["MONTH", monthRatio(now)]].forEach(([label, ratio]) => {
-    const row = hstack(rest);
-    row.centerAlignContent();
-    const lb = hstack(row);
-    lb.size = new Size(40, 0);
-    addText(lb, label, mono(9, "semibold"), P.dim);
-    lb.addSpacer();
-    addDotRow(row, bar(ratio, 10), 6);
-    row.addSpacer();
-  });
+  hgap(main, 14);
+  const grid = vstack(main);
+  grid.url = TAP.hours;
+  addDotGrid(grid, hourStates(now), 6, pitch);
 }
 
-// ---------- 大：日付／時刻／24 時間／世界時計 ----------
+// ---------- 大：日付の見出し → 時刻（タイマー表示）と 24 時間の点（6×4）→ 世界時計 ----------
 function buildLarge(w, now) {
-  w.setPadding(16, 16, 14, 16);
-  largeTop(w, now);
-  w.addSpacer(12);
-  hourSection(w, now, 11.5);
+  const pad = [16, 18, 14, 18];
+  w.setPadding(pad[0], pad[1], pad[2], pad[3]);
+  const cw = widgetBox("large").w - pad[1] - pad[3];
+  largeTop(w, now, cw, 15);
+  w.addSpacer(14);
+  addDashRule(w, cw);
   w.addSpacer(12);
   worldSection(w, now, 3);
   w.addSpacer();
 }
 
-// ---------- 特大（iPad）：時刻と 24 時間｜世界時計 ----------
+// ---------- 特大（iPad）：左に日付・時刻・24 時間｜右に世界時計 ----------
 function buildExtraLarge(w, now) {
-  w.setPadding(18, 18, 16, 18);
+  const pad = [18, 18, 16, 18];
+  w.setPadding(pad[0], pad[1], pad[2], pad[3]);
+  const box = widgetBox("extraLarge"), colW = Math.floor((box.w - pad[1] - pad[3] - 14 * 2 - 2) / 2);
   const main = hstack(w);
   main.topAlignContent();
   main.spacing = 14;
   const left = vstack(main);
-  largeTop(left, now);
-  left.addSpacer(12);
-  hourSection(left, now, 12.5);
+  left.size = new Size(colW, 0);
+  largeTop(left, now, colW, 16);
   left.addSpacer();
-  const rule = vstack(main);
-  rule.size = new Size(1, 0);
-  rule.backgroundColor = P.rule;
-  rule.addSpacer();
+  addDashRuleV(main, box.h - pad[0] - pad[2] - 8);
   const right = vstack(main);
+  right.size = new Size(colW, 0);
   worldSection(right, now, 6);
   right.addSpacer();
 }
 
-function largeTop(parent0, now) {
+// 日付の見出し（ドット MM.DD・曜日・ふだんの場所）→ 時刻（タイマー表示）と 24 時間の点（6×4）
+function largeTop(parent0, now, cw, pitch) {
   const parent = vstack(parent0);
-  parent.url = TAP.time;
   if (!NO_DATE) {
     const h = hstack(parent);
-    h.centerAlignContent();
+    h.topAlignContent();
     addDots(h, md(now), 26, P.ink);
-    h.addSpacer(10);
-    addText(h, WEEK[now.getDay()], mono(11, "semibold"), P.ink);
     h.addSpacer();
-    addText(h, CONFIG.home, mono(10.5), P.faint);
+    const r = vstack(h);
+    r.size = new Size(0, 26);
+    rightLine(r, x => addText(x, WEEK[now.getDay()], mono(11.5, "semibold"), P.ink));
+    r.addSpacer();
+    rightLine(r, x => addText(x, CONFIG.home, mono(10.5), P.dim));
     parent.addSpacer(10);
+    addDashRule(parent, cw);
+    parent.addSpacer(14);
   }
-  leftLine(parent, r => addClock(r, now, null, mono(44, "semibold"), P.ink));
-}
-
-// 見出し「24H」＋24 個の点（今の時間だけ赤）と 0/6/12/18 の目盛り
-function hourSection(parent0, now, pitch) {
-  const parent = vstack(parent0);
-  parent.url = TAP.hours;
-  sectionHead(parent, "24H", pad2(now.getHours()) + ":00–");
-  pitch = fitPitch(pitch, 24);
-  leftLine(parent, r => addDotRow(r, hourStates(now), pitch));
-  parent.addSpacer(3);
-  const marks = hstack(parent);
-  [0, 6, 12, 18].forEach(hh => {
-    const c = hstack(marks);
-    c.size = new Size(pitch * 6, 0);
-    addText(c, String(hh), mono(9), P.faint);
-    c.addSpacer();
-  });
-  marks.addSpacer();
+  pitch = Math.min(pitch, Math.floor((cw - 150) / 6 * 10) / 10);
+  const row = hstack(parent);
+  row.centerAlignContent();
+  const t = vstack(row);
+  t.size = new Size(Math.floor(cw - 6 * pitch - 12), 0);
+  t.url = TAP.time;
+  leftLine(t, r => addClock(r, now, null, mono(cw < 300 ? 32 : 40, "semibold"), P.ink));
+  t.addSpacer(4);
+  leftLine(t, r => addText(r, "24H  " + pad2(now.getHours()) + ":00–", mono(10.5), P.dim));
+  hgap(row, 12);
+  const g = vstack(row);
+  g.url = TAP.hours;
+  addDotGrid(g, hourStates(now), 6, pitch);
 }
 
 // 見出し「WORLD」＋都市ごとに「名前 時差 …… 時刻」
 function worldSection(parent0, now, max) {
   const parent = vstack(parent0);
   parent.url = TAP.world;
-  sectionHead(parent, "WORLD", "");
+  leftLine(parent, r => addText(r, "WORLD", mono(10.5), P.dim));
+  parent.addSpacer(8);
   const box = vstack(parent);
-  box.spacing = 6;
+  box.spacing = 7;
   if (!ZONES.length) {
     addText(box, "都市が設定されていません", sys(12), P.dim);
     return;
@@ -308,22 +283,11 @@ function worldSection(parent0, now, max) {
     const row = hstack(box);
     row.centerAlignContent();
     addText(row, z.label, mono(11.5, "semibold"), P.ink).minimumScaleFactor = 0.7;
-    row.addSpacer(8);
-    addText(row, diffLabel(now, z.tz), mono(11), P.faint);
+    hgap(row, 8);
+    addText(row, diffLabel(now, z.tz), mono(11), P.dim);
     row.addSpacer();
     addClock(row, now, z.tz, mono(16, "semibold"), P.ink, "right");
   });
-}
-
-function sectionHead(parent, label, right) {
-  const hd = hstack(parent);
-  hd.centerAlignContent();
-  addText(hd, label, mono(10.5, "semibold"), P.dim);
-  hd.addSpacer();
-  if (right) addText(hd, right, mono(10.5), P.faint);
-  parent.addSpacer(5);
-  addRule(parent);
-  parent.addSpacer(7);
 }
 
 // ---------- ロック画面：長方形（世界時計 3 行） ----------
@@ -423,31 +387,13 @@ function diffLabel(now, tz) {
 const SHORT = { "LOS ANGELES": "LA", "NEW YORK": "NYC", "HONG KONG": "HKG", "SINGAPORE": "SIN", "SHANGHAI": "SHA", "HONOLULU": "HNL", "AUCKLAND": "AKL" };
 function short(label) { return label.length > 8 ? SHORT[label] || label.slice(0, 3) : label; }
 
-// 24 個の点：過ぎた時間=点灯 / 今の時間=赤 / これから=消灯
+// 24 個の点：過ぎた時間＝黒・今の時間＝赤い輪・これから＝薄いグレー（PDF のルール 04）
 function hourStates(now) {
   const h = now.getHours();
-  return Array.from({ length: 24 }, (_, i) => (i < h ? 1 : i === h ? "a" : 0));
+  return Array.from({ length: 24 }, (_, i) => (i < h ? 1 : i === h ? "R" : 0));
 }
 
-// 24 時間の点を perRow 個ずつ並べる
-function hourDots(parent, now, perRow, pitch) {
-  const st = hourStates(now);
-  for (let i = 0; i < 24; i += perRow) {
-    if (i) parent.addSpacer(2);
-    leftLine(parent, r => addDotRow(r, st.slice(i, i + perRow), pitch));
-  }
-}
 
-function dayRatio(now) { return (now - dayStart(now, 0)) / 86400000; }
-function monthRatio(now) {
-  const s = new Date(now.getFullYear(), now.getMonth(), 1), e = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-  return (now - s) / (e - s);
-}
-
-function bar(ratio, n) {
-  const k = Math.round(ratio * n);
-  return Array.from({ length: n }, (_, i) => (i < k ? 1 : 0));
-}
 
 // 1 時間ごとに更新（赤い点と日付のため。時差が 30 分単位の都市があれば 30 分ごと）
 function nextRefresh(now) {
@@ -462,40 +408,39 @@ function nextRefresh(now) {
 // ============================================================
 // 描画・小道具
 // ============================================================
-function dotMatrix(text, height, color, ghost) {
+// ドット文字の画像。点は四角（間を 14% あける）で、画面の画素にそろえてにじませない（V2）
+function dotMatrix(text, height, color) {
   const glyphs = String(text).split("").map(c => GLYPHS[c] || GLYPHS["-"]);
-  const pitch = height / 7;
+  let scale = 3;
+  try { scale = Device.screenScale() || 3; } catch (e) { /* 既定のまま */ }
+  const px = Math.max(2, Math.round(height / 7 * scale));      // 1 マスの画素数
+  const pitch = px / scale, dot = (px - Math.max(1, Math.round(px * 0.14))) / scale;
+  const rows = Math.max(...glyphs.map(g => g.length));
   const cols = glyphs.reduce((n, g) => n + g[0].length, 0) + glyphs.length - 1;
-  const size = new Size(cols * pitch, height);
+  const size = new Size(cols * pitch, rows * pitch);
   const dc = new DrawContext();
   dc.size = size;
   dc.opaque = false;
   dc.respectScreenScale = true;
-  const d = pitch * 0.8, off = (pitch - d) / 2;
-  const dot = (c, r, col) => {
-    dc.setFillColor(imgColor(col));
-    dc.fillEllipse(new Rect(c * pitch + off, r * pitch + off, d, d));
-  };
+  dc.setFillColor(imgColor(color));
   let x = 0;
-  glyphs.forEach((g, gi) => {
-    const gw = g[0].length;
-    for (let r = 0; r < 7; r++) {
-      for (let c = 0; c < gw; c++) {
-        if (g[r][c] === "1") dot(x + c, r, color);
-        else if (ghost) dot(x + c, r, ghost);
-      }
-    }
-    x += gw;
-    if (gi < glyphs.length - 1) {
-      if (ghost) for (let r = 0; r < 7; r++) dot(x, r, ghost);
-      x += 1;
-    }
+  glyphs.forEach(g => {
+    g.forEach((line, r) => {
+      for (let c = 0; c < line.length; c++) if (line[c] === "1") dc.fillRect(new Rect((x + c) * pitch, r * pitch, dot, dot));
+    });
+    x += g[0].length + 1;
   });
   return { image: dc.getImage(), size };
 }
 
+// ドット文字の幅（高さ h のとき）
+function dotsWidth(text, h) {
+  const glyphs = String(text).split("").map(c => GLYPHS[c] || GLYPHS["-"]);
+  return (glyphs.reduce((n, g) => n + g[0].length, 0) + glyphs.length - 1) * h / 7;
+}
+
 function addDots(parent, text, height, color) {
-  const d = dotMatrix(text, height, color, P.ghost);
+  const d = dotMatrix(text, height, color);
   const img = parent.addImage(d.image);
   img.imageSize = d.size;
   return img;
@@ -503,32 +448,34 @@ function addDots(parent, text, height, color) {
 
 // 点の列：1=点灯 / 0=消灯 / "a"=赤 / "r"=輪 / "R"=赤い輪
 // DASHBOARD の狭い列（3 分割の 1/3 など）では、点の列が横にはみ出さないよう間隔を詰める
-function fitPitch(pitch, n) {
-  if (typeof __DASH__ === "undefined" || !__DASH__.width) return pitch;
-  return Math.min(pitch, Math.floor((__DASH__.width - 32) / n * 10) / 10);
-}
 
-function addDotRow(parent, states, pitch) {
-  const size = new Size(states.length * pitch, pitch);
+// 点の格子（cols 列）・点の列。1＝済み（黒）／0＝これから（薄いグレー）／"a"＝目標（赤い点）／"r"＝灰色の輪／
+// "R"＝今（赤い輪と赤い点）／"K"＝今・済み（赤い輪と黒い点）。クリアでは赤が消えるので、目標は白抜きの輪
+function addDotGrid(parent, states, cols, pitch) {
+  const rows = Math.ceil(states.length / cols), wcols = Math.min(cols, states.length);
+  const size = new Size(wcols * pitch, rows * pitch);
   const dc = new DrawContext();
   dc.size = size;
   dc.opaque = false;
   dc.respectScreenScale = true;
-  const d = pitch * 0.72, off = (pitch - d) / 2, lw = Math.max(1, pitch * 0.12);
-  dc.setLineWidth(lw);
-  states.forEach((s, i) => {
-    if (s === "r" || s === "R") {
-      dc.setStrokeColor(imgColor(s === "R" ? P.accent : P.ink));
-      dc.strokeEllipse(new Rect(i * pitch + off + lw / 2, off + lw / 2, d - lw, d - lw));
-    } else {
-      dc.setFillColor(imgColor(s === 1 ? P.ink : s === "a" ? P.accent : P.ghost));
-      dc.fillEllipse(new Rect(i * pitch + off, off, d, d));
-    }
+  const d = pitch * 0.66, lw = Math.max(1, pitch * 0.09), ring = pitch * 0.94 - lw;
+  const disc = (cx, cy, dia, c) => { dc.setFillColor(imgColor(c)); dc.fillEllipse(new Rect(cx - dia / 2, cy - dia / 2, dia, dia)); };
+  const circle = (cx, cy, c) => { dc.setStrokeColor(imgColor(c)); dc.setLineWidth(lw); dc.strokeEllipse(new Rect(cx - ring / 2, cy - ring / 2, ring, ring)); };
+  states.forEach((st, i) => {
+    const cx = (i % cols + 0.5) * pitch, cy = (Math.floor(i / cols) + 0.5) * pitch;
+    if (st === 1) disc(cx, cy, d, P.ink);
+    else if (st === "a") { if (GLASS) circle(cx, cy, P.ink); else disc(cx, cy, d, P.accent); }
+    else if (st === "r") circle(cx, cy, P.faint);
+    else if (st === "R") { circle(cx, cy, P.accent); disc(cx, cy, d * 0.78, P.accent); }
+    else if (st === "K") { circle(cx, cy, P.accent); disc(cx, cy, d * 0.78, P.ink); }
+    else disc(cx, cy, d, P.ghost);
   });
   const img = parent.addImage(dc.getImage());
   img.imageSize = size;
   return img;
 }
+
+function addDotRow(parent, states, pitch) { return addDotGrid(parent, states, states.length, pitch); }
 
 function addText(parent, str, font, color) {
   const t = parent.addText(String(str));
@@ -549,16 +496,61 @@ function fixedText(parent, str, font, color, width) {
 
 function addNote(parent, text, indent, font, color) {
   const s = hstack(parent);
-  if (indent) s.addSpacer(indent);
+  if (indent) hgap(s, indent);
   addText(s, text, font, color);
   s.addSpacer();
 }
 
-function addRule(parent) {
+// 点線（区切り。PDF のルール 05）。ウィジェットの実寸は取れないので、長さは枠の大きさ（widgetBox）から割り出して渡す
+function dashImage(len, vertical) {
+  const t = GLASS ? 1.5 : 1, dash = 2, gap = 2;
+  const dc = new DrawContext();
+  dc.size = vertical ? new Size(t, len) : new Size(len, t);
+  dc.opaque = false;
+  dc.respectScreenScale = true;
+  dc.setFillColor(imgColor(P.line));
+  for (let a = 0; a < len - 0.5; a += dash + gap) {
+    const l = Math.min(dash, len - a);
+    dc.fillRect(vertical ? new Rect(0, a, t, l) : new Rect(a, 0, l, t));
+  }
+  return { image: dc.getImage(), size: dc.size };
+}
+
+function addDashRule(parent, width) {
+  const d = dashImage(Math.max(1, Math.floor(width) - 1), false);
+  const img = parent.addImage(d.image);
+  img.imageSize = d.size;
+  return img;
+}
+
+function addDashRuleV(parent, height) {
+  const d = dashImage(Math.max(1, Math.floor(height)), true);
+  const img = parent.addImage(d.image);
+  img.imageSize = d.size;
+  return img;
+}
+
+// 横の固定の間（固定スペーサーは高さの見積もりで高さとして数えられるので、幅だけの空スタックを使う）
+function hgap(parent, w) {
+  const g = parent.addStack();
+  g.size = new Size(w, 0);
+  return g;
+}
+
+function rightLine(parent, add) {
   const r = hstack(parent);
-  r.size = new Size(0, GLASS ? 1.5 : 1);
-  r.backgroundColor = P.rule;
   r.addSpacer();
+  return add(r);
+}
+
+// ウィジェットの枠の大きさ（実寸は取れないので、画面の大きさから機種別の表で選ぶ。DASHBOARD の枠ではその幅）
+function widgetBox(family) {
+  if (typeof __DASH__ !== "undefined" && __DASH__.width) return { w: __DASH__.width, h: family === "medium" || family === "small" ? 170 : 342 };
+  let z = { width: 393, height: 852 }, pad = false;
+  try { z = Device.screenSize(); pad = Device.isPad(); } catch (e) { /* 既定のまま */ }
+  const short = Math.min(z.width, z.height), long = Math.max(z.width, z.height);
+  const t = pad ? [155, 342, 342] : short >= 428 ? [170, 364, 382] : short >= 390 ? [158, 338, 354] : long >= 812 ? [155, 329, 345] : [148, 321, 324];
+  return { w: family === "small" ? t[0] : family === "extraLarge" ? 715 : t[1], h: family === "large" || family === "extraLarge" ? t[2] : t[0] };
 }
 
 function leftLine(parent, add) {

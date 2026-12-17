@@ -46,7 +46,8 @@ function node(n, parentDir, ctx) {
   }
   const st = [], gh = grows(n, 'h', parentDir), gv = grows(n, 'v', parentDir);
   const fixedW = n.kind === 'image' || (n.size && n.size.width > 0);
-  if (parentDir === 'h') st.push(gh ? 'flex:1 1 0;min-width:0' : fixedW ? 'flex:0 0 auto' : 'flex:0 1 auto;min-width:0');
+  // タイマー表示は横に伸びるが、中身より縮まない（SwiftUI と同じ）
+  if (parentDir === 'h') st.push(n.kind === 'date' && gh ? 'flex:1 0 auto' : gh ? 'flex:1 1 0;min-width:0' : fixedW ? 'flex:0 0 auto' : 'flex:0 1 auto;min-width:0');
   else st.push(gv ? 'flex:1 1 0;min-height:0' : 'flex:0 0 auto');
   if ((parentDir === 'h' && gv) || (parentDir === 'v' && gh)) st.push('align-self:stretch');
   if (n.kind === 'text' || n.kind === 'date') {

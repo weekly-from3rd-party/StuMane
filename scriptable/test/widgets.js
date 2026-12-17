@@ -378,7 +378,7 @@ const CASES = {
   const dates = n => n.kind === 'date' ? [n] : (n.children || []).flatMap(dates);
   r = await run({ file: 'clock-widget.js', family: 'large', now: new FDate(2026, 9, 5, 10, 30, 15) });
   t = dump(r.w);
-  check('CLOCK 時刻はタイマー表示で進む（10:30:15）', dates(r.w).every(d => d.style === 'timer') && t.includes('{10:30:15 semiboldMono 44'));
+  check('CLOCK 時刻はタイマー表示で進む（10:30:15）', dates(r.w).every(d => d.style === 'timer') && t.includes('{10:30:15 semiboldMono 40'));
   check('CLOCK 世界時計と時差（初期値 LONDON 11:30:15 +1H / TOKYO 19:30:15 +9H）', t.includes('{11:30:15') && t.includes('"+1H"') && t.includes('"TOKYO"  <semiboldMono 11.5') && t.includes('{19:30:15') && t.includes('"+9H"'));
   check('CLOCK 次の正時に更新', r.w.refreshAfterDate.getTime() === new FDate(2026, 9, 5, 11, 0, 2).getTime());
   r = await run({ file: 'clock-widget.js', family: 'large', now: new FDate(2026, 9, 5, 0, 30, 15) });
@@ -635,7 +635,7 @@ const CASES = {
   r = await run({ file: 'clock-widget.js', family: 'large', now: new FDate(2026, 9, 5, 10) });
   check('CLOCK 大：時刻→アラーム／24H→タイマー／世界時計→世界時計', urls(r.w).join(' ') === 'clock-alarm:// clock-timer:// clock-worldclock://', urls(r.w).join(' '));
   r = await run({ file: 'clock-widget.js', family: 'medium', now: new FDate(2026, 9, 5, 10) });
-  check('CLOCK 中：左→アラーム／右→世界時計', urls(r.w).join(' ') === 'clock-alarm:// clock-worldclock://', urls(r.w).join(' '));
+  check('CLOCK 中：時刻→アラーム／世界時計の行→世界時計／24 時間の点→タイマー（PDF の形）', urls(r.w).join(' ') === 'clock-alarm:// clock-worldclock:// clock-timer://', urls(r.w).join(' '));
   r = await run({ file: 'todo-widget.js', family: 'large', now: T(0, 10, 30), reminders: REM.A });
   const cal1 = 'calshow:' + Math.floor(T(1, 0).getTime() / 1000 - 978307200);
   check('TODO 大：明日の欄はカレンダーの明日', urls(r.w).join(' ') === cal1 && r.w.url === 'x-apple-reminderkit://', urls(r.w).join(' '));
