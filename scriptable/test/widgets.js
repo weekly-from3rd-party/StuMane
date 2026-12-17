@@ -106,7 +106,7 @@ const CASES = {
       const kr = await run({ file: 'launcher-widget.js', family: 'large', pad: true, now: T(0, 10), param: 'キー' });
       const kt = dump(kr.w);
       const keys = kt.match(/H 74x74 bg#(ededed|c8141c) → /g) || [];
-      check('LAUNCHER キー：大は 4×4 のキー（名前なし・赤いアプリだけ赤）・キーごとにタップ', !kr.errs.length && keys.length === 16 && keys.filter(k => k.includes('c8141c')).length === 1 && !kt.includes('"CAL"') && !kt.includes('[DOT'), keys.length + ' ' + (kr.errs[0] || ''));
+      check('LAUNCHER キー：大は 4×4 のキー（名前なし・赤いアプリだけ赤）・キーごとにタップ', !kr.errs.length && keys.length === 16 && keys.filter(k => k.includes('c8141c')).length === 1 && !kt.includes('"CAL"') && !kt.includes('"APPS') && (kt.match(/\[DOT 30\.0x30\]/g) || []).length === 10, keys.length + ' ' + (kr.errs[0] || ''));
       const kc = dump((await run({ file: 'launcher-widget.js', family: 'medium', pad: true, now: T(0, 10), param: 'キー,クリア' })).w);
       check('LAUNCHER キー・クリア：キーは半透明・線画は白', !kc.includes('#ededed') && !kc.includes('#c8141c') && kc.includes('#ffffff') && (kc.match(/→ /g) || []).length === 8);
       const pv = await run({ file: 'launcher-widget.js', app: true, pad: true, now: T(0, 10), sheets: [4, 1] });
@@ -378,7 +378,13 @@ const CASES = {
   let u = urls(r.w);
   check('LAUNCHER 中：8 個それぞれ別のアプリを開く', u.length === 8 && new Set(u).size === 8 && u[2] === 'notion://' && u[3] === 'claude://', u.join(' '));
   t = dump(r.w);
-  check('LAUNCHER Notion・STUDY は黒地、赤は Claude だけ', (t.match(/bg#0d0d0d\n/g) || []).length === 2 && (t.match(/#ff3b30/g) || []).length === 2 && /sparkle 19 #ff3b30/.test(t));
+  {
+    const im = n => n.kind === 'image' ? [n] : (n.children || []).flatMap(im);
+    const reds = im(r.w).filter(i => (i.src.ops || []).some(o => o.c.hex === '#ff3b30'));
+    check('LAUNCHER Notion・STUDY は黒地、赤は Claude だけ（ドットアイコンの点も赤）', (t.match(/bg#0d0d0d\n/g) || []).length === 2 && (t.match(/#ff3b30/g) || []).length === 1 && /"CLAUDE"  <mediumMono [\d.]+ #ff3b30>/.test(t) && reds.length === 1 && reds[0].imageSize.width === 38);
+    const dots = im(r.w).filter(i => !i.symbol);
+    check('LAUNCHER ドットアイコン：表示名が DOT ICONS にあるアプリ（CAL・TODO・NOTION…）はドット、無いもの（CLOCK）は線画のまま', dots.length === 7 && im(r.w).filter(i => i.symbol).map(i => i.symbol).join() === 'clock' && dots.every(i => i.imageSize.width === 38 && i.src.ops.length > 40), im(r.w).map(i => i.symbol || 'DOT').join());
+  }
   check('LAUNCHER カレンダーは今日を開く', /^calshow:\d+$/.test(u[0]));
   r = await run({ file: 'launcher-widget.js', family: 'large', now: T(1, 10) });
   check('LAUNCHER 大：16 個', urls(r.w).length === 16 && dump(r.w).includes('"APPS 1/2"'));
@@ -504,7 +510,7 @@ const CASES = {
   check('LAUNCHER ✕ で外す', (await lUrls('勉強')).join(' ') === 'notion://');
   // 自分で入れる（URL）
   await edit([async tb => { await tap(tb, 'セット：すべて'); await tap(tb, '＋ アプリを追加'); }, async tb => { await tap(tb, '＋ 自分で入れる'); }],
-    { sheets: [0, 0, 5, 1], texts: ['myapp://', 'my'] });
+    { sheets: [0, 0, 6, 1], texts: ['myapp://', 'my'] });
   r = await run({ file: L, family: 'medium', now: T(1, 10), param: '勉強' });
   check('LAUNCHER 自分で入れる（URL・表示名・アイコン・色）', urls(r.w).join(' ') === 'notion:// myapp://' && dump(r.w).includes('[SF star 19 #ffffff'), urls(r.w).join(' '));
   // アイコンを写真から選ぶ（自分で入れるとき・変更するとき）
@@ -590,10 +596,20 @@ const CASES = {
   const SETLOG = 'shortcuts://run-shortcut?name=' + encodeURIComponent('アプリを開く 23');
   FILES.set('/icloud/launcher/sets.json', JSON.stringify([{ name: '朝', apps: [{ label: 'SETLOG', icon: 'list.bullet', url: SETLOG }, { label: 'NOTION', icon: 'doc.text', url: 'notion://' }] }]));
   r = await run({ file: L, family: 'medium', now: T(1, 10), param: '朝' });
-  check('LAUNCHER setlog は白黒の画像アイコン（保存済みのセットにも入れる）', tiles(r.w).filter(i => !i.symbol).length === 1 && JSON.parse(FILES.get('/icloud/launcher/sets.json'))[0].apps[0].image === 'builtin:setlog', dump(r.w).split('\n').filter(l => l.includes('[')).slice(0, 2).join(' / '));
-  await edit([async tb => { await tap(tb, 'SETLOG'); }], { sheets: [2, 5] });
+  check('LAUNCHER setlog はドットアイコン（初期の白黒の画像より優先。画像は保存済みのセットにも入る）', tiles(r.w).filter(i => !i.symbol && (i.src.ops || []).length > 20).length === 2 && JSON.parse(FILES.get('/icloud/launcher/sets.json'))[0].apps[0].image === 'builtin:setlog', dump(r.w).split('\n').filter(l => l.includes('[')).slice(0, 2).join(' / '));
+  await edit([async tb => { await tap(tb, 'SETLOG'); }], { sheets: [2, 6] });
   r = await run({ file: L, family: 'medium', now: T(1, 10), param: '朝' });
-  check('LAUNCHER setlog を線画に戻したら、画像を入れ直さない', tiles(r.w).every(i => i.symbol) && !JSON.parse(FILES.get('/icloud/launcher/sets.json'))[0].apps[0].image);
+  {
+    const a0 = JSON.parse(FILES.get('/icloud/launcher/sets.json'))[0].apps[0];
+    check('LAUNCHER setlog を線画に選び直したら線画のまま（画像もドットも入れ直さない）', tiles(r.w)[0].symbol === 'star' && !a0.image && a0.noDot === true, JSON.stringify(a0));
+  }
+  // ドットアイコンを選ぶ（アイコン →「ドットアイコンから選ぶ」→ 一覧）：表示名が違っても使える
+  await edit([async tb => { await tap(tb, 'SETLOG'); }], { sheets: [2, 3, 12] });
+  r = await run({ file: L, family: 'medium', now: T(1, 10), param: '朝' });
+  {
+    const a0 = JSON.parse(FILES.get('/icloud/launcher/sets.json'))[0].apps[0];
+    check('LAUNCHER ドットアイコンを一覧から選ぶ（icon が dot:キー・線画の指定は外れる）', a0.icon === 'dot:study' && !a0.noDot && !tiles(r.w)[0].symbol && tiles(r.w)[0].src.ops.length > 40, JSON.stringify(a0));
+  }
   reset();
 
   // ---------- タップ領域の分割 ----------
@@ -639,7 +655,7 @@ const CASES = {
     await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 4, 0, 5], texts: [''] });
     r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, reminders: REM.A });
     sl = slotsOf(r.w);
-    check('DASHBOARD E：列の形を切り替え（右を小×2）・右下にランチャー（小）', sl.length === 5 && sl[4].size.height === 170 && dump(sl[4]).includes('[SF ') && JSON.parse(FILES.get('/icloud/dashboard/layout.json')).sets[0].e.join('') === 'TSS', sl.length + ' ' + FILES.get('/icloud/dashboard/layout.json'));
+    check('DASHBOARD E：列の形を切り替え（右を小×2）・右下にランチャー（小）', sl.length === 5 && sl[4].size.height === 170 && dump(sl[4]).includes('"CAL"') && dump(sl[4]).includes('[DOT') && JSON.parse(FILES.get('/icloud/dashboard/layout.json')).sets[0].e.join('') === 'TSS', sl.length + ' ' + FILES.get('/icloud/dashboard/layout.json'));
     // 縦長の列にランチャー（大）：タイルを列の幅に縮める
     await run({ file: Dsh, app: true, pad: true, now: T(0, 10, 30), sheets: [3, 0, 0, 5], texts: [''] });
     r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30), events: ev, reminders: REM.A });
