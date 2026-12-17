@@ -50,7 +50,7 @@
 
 // ---------- 設定 ----------
 const CONFIG = {
-  theme: "light",   // "light"（白基調・既定）/ "dark"
+  theme: "auto",    // "auto"（iOS のライト・ダークに合わせる・既定）/ "light"（いつも白）/ "dark"（いつも黒）
   apps: [
     { label: "CAL",    icon: "calendar",           url: "calshow:" },
     { label: "TODO",   icon: "checklist",          url: "x-apple-reminderkit://" },
@@ -110,7 +110,24 @@ const PALETTES = {
 // Parameter「クリア」：iOS のホーム画面「クリア」表示向け。色が消えて不透明度だけで描かれるので、
 // 薄字・罫線・消灯ドットを濃く、文字を 1 段太く、強調（赤）は文字色に。画像は明るさで描かれるので白にする（imgColor）
 const GLASS = PARAMS.some(p => /^(クリア|glass)$/i.test(p));
+// 明暗の自動切り替え（2026-12-17 ユーザー依頼「ダークモードにしたら黒基調に変わるように」）。
+// Parameter に dark・light が無ければ、iOS のライト・ダークに合わせて白・黒が切り替わる（Color.dynamic）。
+// 透明・クリア・ロック画面は今まで通り固定の色
+const AUTO = THEME === "auto" && !CLEAR && !GLASS && !/^accessory/.test(String(config.widgetFamily || ""));
+// 画像（DrawContext）には明暗で変わる色が使えない。無彩色は白の濃淡（インクに対する濃さ）で描いて、
+// 表示するときに tintColor（明暗で変わるインク）で塗る。赤は塗られないよう別の画像にする（canvas）
+const TONE = new Map();
+function autoPalette() {
+  const L = PALETTES.light, D = PALETTES.dark, tone = { ink: 1, dim: 0.63, faint: 0.425, line: 0.16, ghost: 0.115 };
+  const out = {};
+  Object.keys(L).forEach(k => {
+    out[k] = k === "accent" ? L[k] : Color.dynamic(L[k], D[k]);
+    if (tone[k] !== undefined) TONE.set(out[k], tone[k]);
+  });
+  return out;
+}
 const P = (() => {
+  if (AUTO) return autoPalette();
   const base = PALETTES[THEME] || PALETTES.light;
   if (!GLASS) return base;
   const ink = THEME === "dark" ? "#f2f2f2" : "#111111";
@@ -118,12 +135,54 @@ const P = (() => {
 })();
 
 // クリア表示では画像（ドット・線画）は明るさで描かれ、暗い色は消えてしまう。画像の色だけ白に置き換える
-function imgColor(c) { return GLASS ? new Color("#ffffff", c.alpha) : c; }
+// AUTO のときは無彩色を白の濃淡に（表示するときに tintColor で塗る）
+function imgColor(c) { return GLASS ? new Color("#ffffff", c.alpha) : TONE.has(c) ? new Color("#ffffff", TONE.get(c)) : c; }
+// 画像 1 枚ぶんの入れ物。AUTO のときは赤だけ別の画像に描き、同じ大きさのスタックの背景に敷く
+// （無彩色の画像は tintColor のインクで塗るので、赤が混ざっていると赤も塗られてしまう）
+function canvas(size) {
+  const make = () => {
+    const dc = new DrawContext();
+    dc.size = size;
+    dc.opaque = false;
+    dc.respectScreenScale = true;
+    return dc;
+  };
+  const base = make();
+  let red = null, tone = false;
+  const pick = c => {
+    if (AUTO && c === P.accent) return red || (red = make());
+    if (TONE.has(c)) tone = true;
+    return base;
+  };
+  return {
+    fill(c) { const dc = pick(c); dc.setFillColor(imgColor(c)); return dc; },
+    stroke(c, lw) { const dc = pick(c); dc.setStrokeColor(imgColor(c)); dc.setLineWidth(lw); return dc; },
+    add(parent) {
+      if (red && !tone) {
+        const only = parent.addImage(red.getImage());
+        only.imageSize = size;
+        return only;
+      }
+      let host = parent;
+      if (red) {
+        host = parent.addStack();
+        host.size = size;
+        host.backgroundImage = red.getImage();
+      }
+      const img = host.addImage(base.getImage());
+      img.imageSize = size;
+      if (tone) img.tintColor = P.ink;
+      return img;
+    },
+  };
+}
 
 // タイル（V2・PDF「06 — LAUNCHER · L」）：薄い灰色の地。黒地（invert）はやめて全部灰色、赤いアプリ（accent）だけ赤い地に白。
 // クリアでは地を半透明の文字色に（キーと同じ）
-const TILE = GLASS ? new Color(THEME === "dark" ? "#f2f2f2" : "#111111", 0.18) : new Color(THEME === "dark" ? "#1c1c1c" : "#efefef");
-const LABEL = THEME === "dark" ? new Color("#b5b5b5") : new Color("#444444");
+// 明暗の自動（AUTO）では、地・ラベルも iOS のライト・ダークで切り替わる色に
+const TILE = GLASS ? new Color(THEME === "dark" ? "#f2f2f2" : "#111111", 0.18)
+  : AUTO ? Color.dynamic(new Color("#efefef"), new Color("#1c1c1c")) : new Color(THEME === "dark" ? "#1c1c1c" : "#efefef");
+const LABEL = AUTO ? Color.dynamic(new Color("#444444"), new Color("#b5b5b5")) : THEME === "dark" ? new Color("#b5b5b5") : new Color("#444444");
 
 const WEEK = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
@@ -210,9 +269,11 @@ async function makeWidget(family, setName) {
 
 // ---------- キー（キーキャップの格子） ----------
 // キーの色：薄い灰色の地・黒に近い線画。赤いアプリは赤い地に白い線画。クリアでは地を半透明に・線画を白に
-const KEY = THEME === "dark"
-  ? { well: new Color("#1c1c1c"), icon: new Color("#f2f2f2"), red: new Color("#ff4a4a") }
-  : { well: new Color("#efefef"), icon: new Color("#111111"), red: new Color("#d71921") };
+const KEY = AUTO
+  ? { well: Color.dynamic(new Color("#efefef"), new Color("#1c1c1c")), icon: P.ink, red: Color.dynamic(new Color("#d71921"), new Color("#ff4a4a")) }
+  : THEME === "dark"
+    ? { well: new Color("#1c1c1c"), icon: new Color("#f2f2f2"), red: new Color("#ff4a4a") }
+    : { well: new Color("#efefef"), icon: new Color("#111111"), red: new Color("#d71921") };
 
 function keysWidget(w, apps, family, g, now) {
   const pad = 10, gap = 8;
@@ -259,8 +320,10 @@ function addKey(parent, app, kw, kh, now) {
   k.addSpacer();
   const ink = GLASS || red ? new Color("#ffffff") : KEY.icon;
   if (key) {
-    const img = k.addImage(dotGlyph(DOT_ICONS[key], 30, ink));   // ドットアイコン 30pt（点灯ドットだけ）
+    const tint = AUTO && !red;   // 明暗の自動：白で描いて、明暗で変わるインクで塗る
+    const img = k.addImage(dotGlyph(DOT_ICONS[key], 30, tint ? Color.white() : ink));   // ドットアイコン 30pt（点灯ドットだけ）
     img.imageSize = new Size(30, 30);
+    if (tint) img.tintColor = ink;
   } else {
     const img = k.addImage(symbol(app.icon, 56));   // アイコン 28pt（線画の大きさは symbol の半分）
     img.imageSize = new Size(28, 28);
@@ -346,10 +409,14 @@ function addTile(parent, app, g, now, tap) {
     // ドットアイコン：タイルと同じ大きさの画像（余白と消灯ドットは画像の中）。赤いアプリは赤い地に白い点
     const red = app.style === "accent" && !GLASS;
     tile.backgroundColor = red ? P.accent : TILE;
+    // 明暗の自動：白の濃淡で描いて、明暗で変わるインクで塗る（消灯ドットはタイルの地の上で #e2e2e2／#2c2c2c に見える濃さ）
+    const tint = AUTO && !red;
     const on = red ? Color.white() : imgColor(P.ink);
-    const off = red ? new Color("#ffffff", 0.16) : imgColor(GLASS ? P.ghost : THEME === "dark" ? new Color("#2c2c2c") : new Color("#e2e2e2"));
+    const off = red ? new Color("#ffffff", 0.16) : tint ? new Color("#ffffff", 0.065)
+      : imgColor(GLASS ? P.ghost : THEME === "dark" ? new Color("#2c2c2c") : new Color("#e2e2e2"));
     const img = tile.addImage(dotIcon(DOT_ICONS[key], g.icon, on, off));
     img.imageSize = new Size(g.icon, g.icon);
+    if (tint) img.tintColor = P.ink;
   } else {
     // 線画（SF Symbols）：灰色の地に黒い線画。赤いアプリは赤い地に白い線画
     const red = app.style === "accent" && !GLASS;
@@ -358,7 +425,7 @@ function addTile(parent, app, g, now, tap) {
     const img = tile.addImage(symbol(app.icon, g.icon));
     const s = Math.round(g.icon * 0.5);
     img.imageSize = new Size(s, s);
-    img.tintColor = red ? Color.white() : imgColor(P.ink);
+    img.tintColor = red ? Color.white() : AUTO ? P.ink : imgColor(P.ink);   // SF Symbols は明暗で変わる色で塗れる
     tile.addSpacer();
   }
   top.addSpacer();
@@ -1869,7 +1936,7 @@ function dotMatrix(text, height, color) {
     });
     x += g[0].length + 1;
   });
-  return { image: dc.getImage(), size };
+  return { image: dc.getImage(), size, tone: TONE.has(color) };
 }
 
 // ドット文字の幅（高さ h のとき）
@@ -1882,6 +1949,7 @@ function addDots(parent, text, height, color) {
   const d = dotMatrix(text, height, color);
   const img = parent.addImage(d.image);
   img.imageSize = d.size;
+  if (d.tone) img.tintColor = P.ink;
   return img;
 }
 
@@ -1890,13 +1958,10 @@ function addDots(parent, text, height, color) {
 function addDotGrid(parent, states, cols, pitch) {
   const rows = Math.ceil(states.length / cols), wcols = Math.min(cols, states.length);
   const size = new Size(wcols * pitch, rows * pitch);
-  const dc = new DrawContext();
-  dc.size = size;
-  dc.opaque = false;
-  dc.respectScreenScale = true;
+  const cv = canvas(size);
   const d = pitch * 0.66, lw = Math.max(1, pitch * 0.09), ring = pitch * 0.94 - lw;
-  const disc = (cx, cy, dia, c) => { dc.setFillColor(imgColor(c)); dc.fillEllipse(new Rect(cx - dia / 2, cy - dia / 2, dia, dia)); };
-  const circle = (cx, cy, c) => { dc.setStrokeColor(imgColor(c)); dc.setLineWidth(lw); dc.strokeEllipse(new Rect(cx - ring / 2, cy - ring / 2, ring, ring)); };
+  const disc = (cx, cy, dia, c) => { cv.fill(c).fillEllipse(new Rect(cx - dia / 2, cy - dia / 2, dia, dia)); };
+  const circle = (cx, cy, c) => { cv.stroke(c, lw).strokeEllipse(new Rect(cx - ring / 2, cy - ring / 2, ring, ring)); };
   states.forEach((st, i) => {
     const cx = (i % cols + 0.5) * pitch, cy = (Math.floor(i / cols) + 0.5) * pitch;
     if (st === 1) disc(cx, cy, d, P.ink);
@@ -1906,9 +1971,7 @@ function addDotGrid(parent, states, cols, pitch) {
     else if (st === "K") { circle(cx, cy, P.accent); disc(cx, cy, d * 0.78, P.ink); }
     else disc(cx, cy, d, P.ghost);
   });
-  const img = parent.addImage(dc.getImage());
-  img.imageSize = size;
-  return img;
+  return cv.add(parent);
 }
 
 function addDotRow(parent, states, pitch) { return addDotGrid(parent, states, states.length, pitch); }
@@ -1949,13 +2012,14 @@ function dashImage(len, vertical) {
     const l = Math.min(dash, len - a);
     dc.fillRect(vertical ? new Rect(0, a, t, l) : new Rect(a, 0, l, t));
   }
-  return { image: dc.getImage(), size: dc.size };
+  return { image: dc.getImage(), size: dc.size, tone: TONE.has(P.line) };
 }
 
 function addDashRule(parent, width) {
   const d = dashImage(Math.max(1, Math.floor(width) - 1), false);
   const img = parent.addImage(d.image);
   img.imageSize = d.size;
+  if (d.tone) img.tintColor = P.ink;
   return img;
 }
 
@@ -1963,6 +2027,7 @@ function addDashRuleV(parent, height) {
   const d = dashImage(Math.max(1, Math.floor(height)), true);
   const img = parent.addImage(d.image);
   img.imageSize = d.size;
+  if (d.tone) img.tintColor = P.ink;
   return img;
 }
 

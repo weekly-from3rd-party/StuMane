@@ -36,7 +36,8 @@
    ウィジェット設定の「Parameter」（任意・カンマ区切り）
      セット名 … そのセットを表示（例：勉強）
      A〜E   … このウィジェットだけ並べ方を変える
-     dark   … 暗色（すべての枠に渡す）
+     dark   … いつも暗色（すべての枠に渡す）。何も書かなければ iOS のライト・ダークに合わせる
+     light  … いつも白（すべての枠に渡す）
      クリア … ホーム画面の「クリア」表示向け（すべての枠に渡す）
      日付なし … 大サイズの上の日付を出さない（すべての枠に渡す）
    ============================================================ */
@@ -75,16 +76,22 @@ const COL3_W = Math.floor((W - 2 * LINE) / 3), WIDE_W = COL3_W * 2 + LINE;
 // ---------- パラメータ ----------
 const PARAMS = String(args.widgetParameter || "")
   .split(/[,、]/).map(s => s.trim()).filter(Boolean);
-const THEME = PARAMS.some(p => /^dark$/i.test(p)) ? "dark" : "light";
+// dark・light が無ければ iOS のライト・ダークに合わせる（2026-12-17 ユーザー依頼「ダークモードにしたら黒基調に」）
+const THEME = PARAMS.some(p => /^dark$/i.test(p)) ? "dark" : PARAMS.some(p => /^light$/i.test(p)) ? "light" : "auto";
 const GLASS = PARAMS.some(p => /^(クリア|glass)$/i.test(p));
 const FORCE = (PARAMS.find(p => /^[A-E]$/i.test(p)) || "").toUpperCase();
-const PASS = PARAMS.filter(p => /^(dark|クリア|glass|日付なし|nodate)$/i.test(p));   // すべての枠に渡す
+const PASS = PARAMS.filter(p => /^(dark|light|クリア|glass|日付なし|nodate)$/i.test(p));   // すべての枠に渡す
 const SET_NAME = PARAMS.find(p => !/^([A-E]|dark|light|クリア|glass|日付なし|nodate)$/i.test(p)) || "";
 
 // 色（NOTHING.SYSTEM V2）。枠の区切りは点線（PDF「09 — DASHBOARD」）。クリアでは画像は明るさで描かれるので白の半透明
-const P = THEME === "dark"
-  ? { bg: new Color("#0f0f0f"), ink: new Color("#f2f2f2"), dim: new Color("#9a9a9a"), rule: GLASS ? new Color("#ffffff", 0.5) : new Color("#3a3a3a") }
-  : { bg: new Color("#ffffff"), ink: new Color("#111111"), dim: new Color("#666666"), rule: GLASS ? new Color("#ffffff", 0.5) : new Color("#dddddd") };
+// 明暗の自動（AUTO）では背景・文字を明暗で変わる色に。区切りの画像は白の濃淡で描いて tintColor（インク）で塗る
+const AUTO = THEME === "auto" && !GLASS;
+const P = AUTO
+  ? { bg: Color.dynamic(new Color("#ffffff"), new Color("#0f0f0f")), ink: Color.dynamic(new Color("#111111"), new Color("#f2f2f2")),
+    dim: Color.dynamic(new Color("#666666"), new Color("#9a9a9a")), rule: new Color("#ffffff", 0.16) }
+  : THEME === "dark"
+    ? { bg: new Color("#0f0f0f"), ink: new Color("#f2f2f2"), dim: new Color("#9a9a9a"), rule: GLASS ? new Color("#ffffff", 0.5) : new Color("#3a3a3a") }
+    : { bg: new Color("#ffffff"), ink: new Color("#111111"), dim: new Color("#666666"), rule: GLASS ? new Color("#ffffff", 0.5) : new Color("#dddddd") };
 
 // ============================================================
 // 設定（iCloud の dashboard/layout.json = { current, sets: [{ name, layout, slots: { A: [{ w, p }], … }, e, split }] }）
@@ -244,6 +251,7 @@ function rule(parent, size) {
   for (let a = 6; a < len - 6; a += 4) dc.fillRect(vertical ? new Rect(0, a, t, Math.min(2, len - 6 - a)) : new Rect(a, 0, Math.min(2, len - 6 - a), t));
   const img = parent.addImage(dc.getImage());
   img.imageSize = size;
+  if (AUTO) img.tintColor = P.ink;
 }
 
 function errorSlot(stack, slot, e) {

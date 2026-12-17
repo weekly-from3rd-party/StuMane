@@ -28,7 +28,7 @@
 
 // ---------- 設定 ----------
 const CONFIG = {
-  theme: "light",   // "light"（白基調・既定）/ "dark"（ホーム画面のときだけ）
+  theme: "auto",    // "auto"（iOS のライト・ダークに合わせる・既定）/ "light"（いつも白）/ "dark"（いつも黒）。ホーム画面のときだけ
   turn: "left",     // "left"（左に 90 度）/ "right"（右に 90 度）
   style: "decimal", // "decimal"（23.5）/ "colon"（23:30）/ "half"（23 ＋ 半の印）
 };
@@ -50,7 +50,62 @@ const PALETTES = {
 };
 // ロック画面は iOS が単色に塗り直すので、白の濃淡で描く
 const LOCK = { ink: Color.white(), ghost: new Color("#ffffff", 0.18) };
-const P = PALETTES[THEME] || PALETTES.light;
+// 明暗の自動切り替え（2026-12-17 ユーザー依頼「ダークモードにしたら黒基調に変わるように」）。
+// Parameter に dark・light が無ければ、ホーム画面では iOS のライト・ダークに合わせて白・黒が切り替わる（Color.dynamic）
+const AUTO = THEME === "auto" && !/^accessory/.test(String(config.widgetFamily || ""));
+// 画像（DrawContext）には明暗で変わる色が使えない。無彩色は白の濃淡で描いて、表示するときに tintColor で塗る。
+// 赤は塗られないよう別の画像にする（canvas）
+const TONE = new Map();
+function autoPalette() {
+  const L = PALETTES.light, D = PALETTES.dark, tone = { ink: 1, ghost: 0.115 };
+  const out = {};
+  Object.keys(L).forEach(k => {
+    out[k] = k === "accent" ? L[k] : Color.dynamic(L[k], D[k]);
+    if (tone[k] !== undefined) TONE.set(out[k], tone[k]);
+  });
+  return out;
+}
+const P = AUTO ? autoPalette() : PALETTES[THEME] || PALETTES.light;
+function imgColor(c) { return TONE.has(c) ? new Color("#ffffff", TONE.get(c)) : c; }
+// 画像 1 枚ぶんの入れ物。AUTO のときは赤だけ別の画像に描き、同じ大きさのスタックの背景に敷く
+// （無彩色の画像は tintColor のインクで塗るので、赤が混ざっていると赤も塗られてしまう）
+function canvas(size) {
+  const make = () => {
+    const dc = new DrawContext();
+    dc.size = size;
+    dc.opaque = false;
+    dc.respectScreenScale = true;
+    return dc;
+  };
+  const base = make();
+  let red = null, tone = false;
+  const pick = c => {
+    if (AUTO && c === P.accent) return red || (red = make());
+    if (TONE.has(c)) tone = true;
+    return base;
+  };
+  return {
+    fill(c) { const dc = pick(c); dc.setFillColor(imgColor(c)); return dc; },
+    stroke(c, lw) { const dc = pick(c); dc.setStrokeColor(imgColor(c)); dc.setLineWidth(lw); return dc; },
+    add(parent) {
+      if (red && !tone) {
+        const only = parent.addImage(red.getImage());
+        only.imageSize = size;
+        return only;
+      }
+      let host = parent;
+      if (red) {
+        host = parent.addStack();
+        host.size = size;
+        host.backgroundImage = red.getImage();
+      }
+      const img = host.addImage(base.getImage());
+      img.imageSize = size;
+      if (tone) img.tintColor = P.ink;
+      return img;
+    },
+  };
+}
 
 // 5×7 のドット文字（V2：四角いドット。数字は PDF の形。「.」「:」は 2×2 の四角・2026-12-17 ユーザー指定）
 const GLYPHS = {
@@ -113,8 +168,7 @@ function makeWidget(family, now) {
   const row = w.addStack();
   row.layoutHorizontally();
   row.addSpacer();
-  const img = row.addImage(tilted(lines, frame, lock ? LOCK : P, !lock));
-  img.imageSize = frame;
+  tilted(lines, frame, lock ? LOCK : P, !lock).add(row);
   row.addSpacer();
   return w;
 }
@@ -159,16 +213,12 @@ function tilted(lines, frame, colors, label) {
   const p = Math.min(vw / widest, (vh - labelH) / (7 * lines.length + gap * (lines.length - 1)));
   const blockH = p * (7 * lines.length + gap * (lines.length - 1));
 
-  const dc = new DrawContext();
-  dc.size = frame;
-  dc.opaque = false;
-  dc.respectScreenScale = true;
+  const cv = canvas(frame);   // 明暗の自動（AUTO）では、赤（● BEDTIME）だけ別の画像に
   const at = (u, v) => ({ x: TURN === "right" ? frame.width - v : v, y: TURN === "right" ? u : frame.height - u });
   const dot = (u, v, color, q) => {
     // 寝た姿勢の座標 (u, v) → 画面の座標。左に 90 度：上が左へ／右に 90 度：上が右へ
     const s = (q || p) * 0.86, c = at(u, v);
-    dc.setFillColor(color);
-    dc.fillRect(new Rect(c.x - s / 2, c.y - s / 2, s, s));
+    cv.fill(color).fillRect(new Rect(c.x - s / 2, c.y - s / 2, s, s));
   };
 
   let top = (vh - blockH - labelH) / 2;
@@ -195,8 +245,7 @@ function tilted(lines, frame, colors, label) {
     top += lp * 5 - p * gap;
     let left = Math.max(0, Math.min((vw - widest * p) / 2, vw - lp * 47));   // 「● BEDTIME」の幅は約 47 マス
     const c = at(left + lp * 2.5, top + lp * 3.5), r = lp * 2.2;
-    dc.setFillColor(colors.accent);
-    dc.fillEllipse(new Rect(c.x - r, c.y - r, r * 2, r * 2));
+    cv.fill(colors.accent).fillEllipse(new Rect(c.x - r, c.y - r, r * 2, r * 2));
     left += lp * 8;
     "BEDTIME".split("").forEach(ch => {
       const g = LETTERS[ch];
@@ -204,7 +253,7 @@ function tilted(lines, frame, colors, label) {
       left += (g[0].length + 1) * lp;
     });
   }
-  return dc.getImage();
+  return cv;
 }
 
 function lineCols(line) {

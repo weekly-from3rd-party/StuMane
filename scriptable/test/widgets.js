@@ -70,7 +70,18 @@ const CASES = {
   {
     const im = imgsOf(r.w), num = im.find(i => (dump(i).match(/"80"/))), grid = im.find(i => i.imageSize.width > 100 && i.imageSize.height < 20);
     const cols = i => [...new Set((i.src.ops || []).map(o => o.c.hex))];
-    check('COUNTDOWN 赤はいちばん上の数字と、今週の輪・目標の点だけ', !!num && cols(num).join() === '#d71921' && !!grid && cols(grid).includes('#d71921') && !t.includes('#d71921'), (num ? cols(num) : []).join() + ' / ' + (grid ? cols(grid) : []).join());
+    // 明暗の自動切り替え（既定）：点はインクで塗る画像（白の濃淡）、赤は同じ大きさのスタックの背景画像に分ける
+    const hostOf = (n, img) => (n.children || []).includes(img) ? n : (n.children || []).map(c => hostOf(c, img)).find(Boolean);
+    const under = i => { const h = hostOf(r.w, i); return h && h.backgroundImage ? [...new Set(h.backgroundImage.ops.map(o => o.c.hex))] : []; };
+    check('COUNTDOWN 赤はいちばん上の数字と、今週の輪・目標の点だけ', !!num && cols(num).join() === '#d71921' && !num.tintColor && !!grid && under(grid).join() === '#d71921' && !t.includes('#d71921'), (num ? cols(num) : []).join() + ' / ' + (grid ? under(grid) : []).join());
+    check('COUNTDOWN 明暗の自動：週の点は白の濃淡＋明暗で変わるインクで塗る・赤は混ぜない', !!grid && cols(grid).join() === '#ffffff' && !!grid.tintColor && !!grid.tintColor.dyn && grid.tintColor.dyn.dark.hex === '#f2f2f2'
+      && hostOf(r.w, grid).size.width === grid.imageSize.width && hostOf(r.w, grid).size.height === grid.imageSize.height, grid ? cols(grid).join() + ' tint ' + grid.tintColor : '');
+    {
+      const rl = await run({ file: C0, family: 'medium', now: T(0, 10, 30), param: 'light' });
+      const g2 = imgsOf(rl.w).find(i => i.imageSize.width > 100 && i.imageSize.height < 20);
+      const anyDyn = n => [n.textColor, n.backgroundColor, n.tintColor].some(c => c && c.dyn) || (n.children || []).some(anyDyn);
+      check('COUNTDOWN light：今まで通り 1 枚の画像（灰・赤）で塗らない・明暗で変わる色を使わない', !!g2 && !g2.tintColor && cols(g2).includes('#e4e4e4') && cols(g2).includes('#d71921') && !anyDyn(rl.w), g2 ? cols(g2).join() : '');
+    }
     check('COUNTDOWN 数え始め：初めて表示した日（今日）を countdown/start.json に残す', JSON.parse(FILES.get('/icloud/countdown/start.json'))['cd:冬休み'] === '2026-10-05', FILES.get('/icloud/countdown/start.json'));
   }
   check('COUNTDOWN 毎年の日付（03-14 → 来年 3/14 で 160 日）', (await inl({ param: '誕生日' })) === 'MON 10.05 · 誕生日 160D' && dump((await run({ file: C0, family: 'large', now: T(0, 10, 30) })).w).includes('"3/14"'));
@@ -422,7 +433,10 @@ const CASES = {
   check('LAUNCHER 一覧で選ぶとそのアプリを開く', r.log.includes('open claude://'), r.log.join(' | '));
 
   // ---------- TILT（90 度回した時計） ----------
-  const tiltImg = x => x.w.children[0].children.find(c => c.kind === 'image').src;
+  // 画像（明暗の自動では、赤だけの画像を敷いたスタックの中にある）と、その下に敷いた赤の画像
+  const firstImg = n => n.kind === 'image' ? n : (n.children || []).map(firstImg).find(Boolean);
+  const underImg = n => n.backgroundImage ? n.backgroundImage : (n.children || []).map(underImg).find(Boolean);
+  const tiltImg = x => firstImg(x.w).src;
   const tiltText = async (h, m, param) => (await run({ file: 'tilt-clock-widget.js', family: 'accessoryInline', now: T(0, h, m), param })).w.children[0].text;
   check('TILT 小数（既定）：23:10→23 / 23:40→23.5 / 7:40→7.5 / 0:05→0',
     [await tiltText(23, 10), await tiltText(23, 40), await tiltText(7, 40), await tiltText(0, 5)].join(' ') === '23時 23.5時 7.5時 0時');
@@ -442,8 +456,22 @@ const CASES = {
   const inside = img => img.ops.every(o => o.r.x >= -0.01 && o.r.y >= -0.01 && o.r.x + o.r.width <= img.size.width + 0.01 && o.r.y + o.r.height <= img.size.height + 0.01);
   let allIn = true;
   for (const [h, m] of [[0, 5], [7, 40], [11, 40], [19, 10], [23, 40]]) for (const fam of ['accessoryRectangular', 'accessoryCircular', 'small'])
-    for (const param of ['', '右', '時刻', '半,右']) allIn = allIn && inside(tiltImg(await run({ file: 'tilt-clock-widget.js', family: fam, now: T(0, h, m), param })));
+    for (const param of ['', '右', '時刻', '半,右']) {
+      const x = await run({ file: 'tilt-clock-widget.js', family: fam, now: T(0, h, m), param });
+      allIn = allIn && inside(tiltImg(x)) && (!underImg(x.w) || inside(underImg(x.w)));
+    }
   check('TILT どの時刻・形・向きでもドットが枠の中に収まる', allIn && left.size.width === 150 && left.size.height === 62);
+  {
+    // 明暗の自動（ホーム画面・既定）：数字は白で描いて明暗で変わるインクで塗る。赤（● BEDTIME）は下に敷いた別の画像
+    const x = await run({ file: 'tilt-clock-widget.js', family: 'small', now: T(0, 23, 40) }), im = firstImg(x.w), un = underImg(x.w);
+    const hx = n => [...new Set(n.ops.map(o => o.c.hex))].join();
+    check('TILT 明暗の自動：数字はインクで塗る白・赤は下の画像', !x.errs.length && hx(im.src) === '#ffffff' && !!im.tintColor && !!im.tintColor.dyn && !!un && hx(un) === '#d71921'
+      && x.w.backgroundColor.dyn && x.w.backgroundColor.dyn.dark.hex === '#0f0f0f', hx(im.src) + ' / ' + (un ? hx(un) : '-'));
+    const l = await run({ file: 'tilt-clock-widget.js', family: 'small', now: T(0, 23, 40), param: 'light' }), li = firstImg(l.w);
+    check('TILT light：今まで通り 1 枚（黒と赤）・塗らない', !li.tintColor && hx(li.src).includes('#111111') && hx(li.src).includes('#d71921') && !underImg(l.w), hx(li.src));
+    const lock = await run({ file: 'tilt-clock-widget.js', family: 'accessoryRectangular', now: T(0, 23, 40) }), lk = firstImg(lock.w);
+    check('TILT ロック画面は今まで通り（白の濃淡・塗らない）', !lk.tintColor && hx(lk.src) === '#ffffff' && !underImg(lock.w));
+  }
 
   // ---------- HOURGLASS（砂時計） ----------
   const HG = 'hourglass-widget.js';
@@ -456,11 +484,18 @@ const CASES = {
   check('HOURGLASS 砂 1 粒ぶん（約 13 分）で描き直す', Math.abs(r.w.refreshAfterDate - T(1, 2, 0) - 6 * 3600000 / 28) < 1000);
   check('HOURGLASS タップでショートカット「砂時計」を開く', r.w.url === 'shortcuts://run-shortcut?name=' + encodeURIComponent('砂時計'));
   const sandLit = img => img.ops.filter(o => o.c.hex === '#111111' && o.c.alpha === 1).length;
-  const hgImg = x => x.w.children[0].children.find(c => c.kind === 'image').src;
-  const lit2 = sandLit(hgImg(await run({ file: HG, family: 'medium', now: T(1, 2, 0) })));
-  const lit5 = sandLit(hgImg(await run({ file: HG, family: 'medium', now: T(1, 5, 0) })));
+  const hgImg = x => firstImg(x.w).src;
+  const lit2 = sandLit(hgImg(await run({ file: HG, family: 'medium', now: T(1, 2, 0), param: 'light' })));
+  const lit5 = sandLit(hgImg(await run({ file: HG, family: 'medium', now: T(1, 5, 0), param: 'light' })));
   check('HOURGLASS 砂の数は上下合わせて 28 のまま', lit2 === 28 && lit5 === 28, lit2 + ' / ' + lit5);
-  check('HOURGLASS 落ちている砂粒だけ赤', hgImg(r).ops.filter(o => o.c.hex === '#d71921').length === 1);
+  check('HOURGLASS 落ちている砂粒だけ赤', hgImg(await run({ file: HG, family: 'medium', now: T(1, 2, 0), param: 'light' })).ops.filter(o => o.c.hex === '#d71921').length === 1);
+  {
+    // 明暗の自動（既定）：砂・空きは白の濃淡（明暗で変わるインクで塗る）、落ちている砂粒（赤）は同じ大きさの下の画像
+    const x = await run({ file: HG, family: 'medium', now: T(1, 2, 0) }), im = firstImg(x.w), un = underImg(x.w);
+    const host = (function find(n) { return (n.children || []).includes(im) ? n : (n.children || []).map(find).find(Boolean); })(x.w);
+    check('HOURGLASS 明暗の自動：砂はインクで塗る白・赤い砂粒は下の画像 1 つ', !x.errs.length && im.src.ops.every(o => o.c.hex === '#ffffff') && im.src.ops.filter(o => o.c.alpha === 1).length === lit2
+      && !!im.tintColor && !!im.tintColor.dyn && !!un && un.ops.length === 1 && un.ops[0].c.hex === '#d71921' && host.size.width === im.imageSize.width && host.size.height === im.imageSize.height);
+  }
   r = await run({ file: HG, family: 'accessoryInline', now: T(1, 7, 0) });
   check('HOURGLASS 終わったら DONE（インラインは「終了」）', r.w.children[0].text === '砂時計 06:00 終了', r.w.children[0].text);
   r = await run({ file: HG, family: 'accessoryInline', now: T(1, 19, 0) });
@@ -485,7 +520,7 @@ const CASES = {
   check('HOURGLASS 左・右に回すと 180 度反対向き', ctr(tl, (x, y) => [150 - x, 62 - y]) === ctr(tr, (x, y) => [x, y]));
   const only = hgImg(await run({ file: HG, family: 'accessoryRectangular', now: T(1, 2, 0), param: 'だけ' }));
   const onlyR = hgImg(await run({ file: HG, family: 'accessoryRectangular', now: T(1, 2, 0), param: 'だけ,右' }));
-  const onlyHome = hgImg(await run({ file: HG, family: 'small', now: T(1, 2, 0), param: 'だけ' }));
+  const onlyHome = hgImg(await run({ file: HG, family: 'small', now: T(1, 2, 0), param: 'だけ,light' }));
   const xs = only.ops.map(o => o.r.x + o.r.width / 2);
   check('HOURGLASS「だけ」：縦長の砂時計（9×21）を長方形いっぱいに横倒しで描く', Math.max(...xs) - Math.min(...xs) > 130 && only.ops.length === onlyR.ops.length,
     (Math.max(...xs) - Math.min(...xs)).toFixed(0) + 'pt');

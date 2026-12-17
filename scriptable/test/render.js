@@ -9,7 +9,11 @@ const { timerText } = require('./harness');
 const SANS = "'V2JP', 'Noto Sans JP', 'IPAPGothic', sans-serif";   // style 属性の中に入るので一重引用符
 const MONO = "'JetBrains Mono', 'DejaVu Sans Mono', monospace";
 let GLASSY = false;   // クリア表示のまね（色を捨て、不透明度だけで白く描く）
-const rgba = c => { if (GLASSY) return `rgba(255,255,255,${c.alpha})`; const h = c.hex.replace('#', ''); return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${c.alpha})`; };
+let DARKY = false;    // ダークのまね：明暗で変わる色（Color.dynamic）をダークの色で描く
+const pick = c => c && c.dyn ? (DARKY ? c.dyn.dark : c.dyn.light) : c;
+const rgba = c => { c = pick(c); if (GLASSY) return `rgba(255,255,255,${c.alpha})`; const h = c.hex.replace('#', ''); return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${c.alpha})`; };
+// 画像を tintColor で塗る（テンプレート画像）：色は塗りの色、濃さは描いた点の不透明度
+const tinted = (c, tint) => { const t = pick(tint); return GLASSY ? rgba(c) : rgba({ hex: t.hex, alpha: c.alpha * t.alpha }); };
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function font(f) {
@@ -27,9 +31,9 @@ function grows(n, axis, parentDir) {
   return n.children.some(c => grows(c, axis, n.dir));
 }
 
-function svg(img, w, h) {
+function svg(img, w, h, tint) {
   const z = img.size, parts = img.draw.map(o => {
-    const r = o.r, c = o.c ? rgba(o.c) : 'black';
+    const r = o.r, c = o.c ? (tint ? tinted(o.c, tint) : rgba(o.c)) : 'black';
     if (o.t === 'fr') return `<rect x="${r.x}" y="${r.y}" width="${r.width}" height="${r.height}" fill="${c}"/>`;
     const e = `cx="${r.x + r.width / 2}" cy="${r.y + r.height / 2}" rx="${r.width / 2}" ry="${r.height / 2}"`;
     if (o.t === 'fe') return `<ellipse ${e} fill="${c}"/>`;
@@ -68,7 +72,7 @@ function node(n, parentDir, ctx) {
     const tint = n.tintColor ? rgba(n.tintColor) : ctx.lock ? 'white' : '#111';
     let inner;
     if (n.symbol) inner = `<svg width="${w}" height="${h}" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="${tint}" stroke-width="1.6"/><text x="12" y="16" font-size="9" text-anchor="middle" fill="${tint}" font-family="sans-serif">${esc(n.symbol.slice(0, 2))}</text></svg>`;
-    else if (n.src.draw && n.src.draw.length) inner = svg(n.src, w, h);
+    else if (n.src.draw && n.src.draw.length) inner = svg(n.src, w, h, n.tintColor);
     else inner = `<div style="width:${w}px;height:${h}px;background:#ccc;border-radius:4px"></div>`;
     return `<div style="${st.join(';')}">${inner}</div>`;
   }
@@ -92,6 +96,7 @@ function node(n, parentDir, ctx) {
 // ウィジェット 1 つ（枠・角丸・背景つき）
 function widget(item) {
   GLASSY = !!item.glass;
+  DARKY = !!item.dark;
   const [W, H] = item.box, w = item.w, lock = !!item.lock;
   const pad = w.padding || (lock ? [0, 0, 0, 0] : [16, 16, 16, 16]);
   const bg = lock ? 'rgba(255,255,255,0.14)' : item.glass ? 'rgba(255,255,255,0.10)' : w.backgroundColor ? rgba(w.backgroundColor) : '#fff';
@@ -100,6 +105,7 @@ function widget(item) {
   const body = node(Object.assign({}, inner, { size: null }), 'v', { lock }).replace(/^<div style="/, '<div style="width:100%;height:100%;');
   const out = `<div class="cell"><div style="width:${W}px;height:${H}px;border-radius:${radius}px;background:${bg};overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column;padding:${pad[0]}px ${pad[3]}px ${pad[2]}px ${pad[1]}px;${lock || item.glass ? '' : 'box-shadow:0 0 0 0.5px rgba(0,0,0,0.04)'}${item.glass ? ';backdrop-filter:blur(20px)' : ''}">${body}</div><div class="lab">${esc(item.label || '')}</div></div>`;
   GLASSY = false;
+  DARKY = false;
   return out;
 }
 

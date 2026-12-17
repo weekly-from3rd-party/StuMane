@@ -36,7 +36,7 @@
 
 // ---------- 設定 ----------
 const CONFIG = {
-  theme: "light",         // "light"（白基調・既定）/ "dark"（ホーム画面のときだけ）
+  theme: "auto",          // "auto"（iOS のライト・ダークに合わせる・既定）/ "light"（いつも白）/ "dark"（いつも黒）。ホーム画面のときだけ
   shortcut: "砂時計",      // タップで開くショートカットの名前
 };
 const DIR = "hourglass";   // 記録の保存先フォルダ（iCloud）
@@ -70,7 +70,24 @@ const PALETTES = {
 // Parameter「クリア」：iOS のホーム画面「クリア」表示向け。色が消えて不透明度だけで描かれるので、
 // 薄字・罫線・消灯ドットを濃く、文字を 1 段太く、強調（赤）は文字色に。画像は明るさで描かれるので白にする（imgColor）
 const GLASS = PARAMS.some(p => /^(クリア|glass)$/i.test(p));
+// 明暗の自動切り替え（2026-12-17 ユーザー依頼「ダークモードにしたら黒基調に変わるように」）。
+// Parameter に dark・light が無ければ、iOS のライト・ダークに合わせて白・黒が切り替わる（Color.dynamic）。
+// クリア・ロック画面は今まで通り固定の色
+const AUTO = THEME === "auto" && !GLASS && !/^accessory/.test(String(config.widgetFamily || ""));
+// 画像（DrawContext）には明暗で変わる色が使えない。無彩色は白の濃淡（インクに対する濃さ）で描いて、
+// 表示するときに tintColor（明暗で変わるインク）で塗る。赤は塗られないよう別の画像にする（canvas）
+const TONE = new Map();
+function autoPalette() {
+  const L = PALETTES.light, D = PALETTES.dark, tone = { ink: 1, dim: 0.63, faint: 0.425, line: 0.16, ghost: 0.115 };
+  const out = {};
+  Object.keys(L).forEach(k => {
+    out[k] = k === "accent" ? L[k] : Color.dynamic(L[k], D[k]);
+    if (tone[k] !== undefined) TONE.set(out[k], tone[k]);
+  });
+  return out;
+}
 const P = (() => {
+  if (AUTO) return autoPalette();
   const base = PALETTES[THEME] || PALETTES.light;
   if (!GLASS) return base;
   const ink = THEME === "dark" ? "#f2f2f2" : "#111111";
@@ -78,7 +95,48 @@ const P = (() => {
 })();
 
 // クリア表示では画像（ドット・線画）は明るさで描かれ、暗い色は消えてしまう。画像の色だけ白に置き換える
-function imgColor(c) { return GLASS ? new Color("#ffffff", c.alpha) : c; }
+// AUTO のときは無彩色を白の濃淡に（表示するときに tintColor で塗る）
+function imgColor(c) { return GLASS ? new Color("#ffffff", c.alpha) : TONE.has(c) ? new Color("#ffffff", TONE.get(c)) : c; }
+// 画像 1 枚ぶんの入れ物。AUTO のときは赤だけ別の画像に描き、同じ大きさのスタックの背景に敷く
+// （無彩色の画像は tintColor のインクで塗るので、赤が混ざっていると赤も塗られてしまう）
+function canvas(size) {
+  const make = () => {
+    const dc = new DrawContext();
+    dc.size = size;
+    dc.opaque = false;
+    dc.respectScreenScale = true;
+    return dc;
+  };
+  const base = make();
+  let red = null, tone = false;
+  const pick = c => {
+    if (AUTO && c === P.accent) return red || (red = make());
+    if (TONE.has(c)) tone = true;
+    return base;
+  };
+  return {
+    fill(c) { const dc = pick(c); dc.setFillColor(imgColor(c)); return dc; },
+    stroke(c, lw) { const dc = pick(c); dc.setStrokeColor(imgColor(c)); dc.setLineWidth(lw); return dc; },
+    add(parent) {
+      if (red && !tone) {
+        const only = parent.addImage(red.getImage());
+        only.imageSize = size;
+        return only;
+      }
+      let host = parent;
+      if (red) {
+        host = parent.addStack();
+        host.size = size;
+        host.backgroundImage = red.getImage();
+      }
+      const img = host.addImage(base.getImage());
+      img.imageSize = size;
+      if (tone) img.tintColor = P.ink;
+      return img;
+    },
+  };
+}
+
 // 砂時計の色：枠・砂・落ちている砂粒・空き。ロック画面は iOS が単色で塗るので白の濃淡。
 // V2（PDF「08 — HOURGLASS · S」）：ホーム画面は枠を描かず、中（空き＝薄いグレー・砂＝黒・落ちている砂粒＝赤）だけ
 const SAND = {
@@ -155,7 +213,7 @@ async function makeWidget(family, sample) {
     col.size = new Size(Math.floor(widgetBox("small").w - 28 - 9 * 7.6 - 10), 0);
     leftLine(col, r => addText(r, title(S), mono(10.5, "semibold"), P.dim).minimumScaleFactor = 0.7);
     col.addSpacer(6);
-    leftLine(col, r => bigTime(r, S, mono(18, "semibold"), "left"));
+    leftLine(col, r => bigTime(r, S, mono(18, "semibold"), "left", P.ink));   // 色を決めておく（無いと iOS の既定の色になる）
     col.addSpacer(4);
     leftLine(col, r => addText(r, S.mode === "run" ? "LEFT" : S.mode === "done" ? "DONE" : "READY", mono(10.5), P.dim));
     if (S.mode !== "idle") {
@@ -280,10 +338,7 @@ function image(S, label, frame, pitch, colors, tilted, form) {
   }
   const size = tilted ? frame : frame || new Size(vw, vh);
   const ox = tilted ? 0 : (size.width - vw) / 2, oy = tilted ? 0 : (size.height - vh) / 2;
-  const dc = new DrawContext();
-  dc.size = size;
-  dc.opaque = false;
-  dc.respectScreenScale = true;
+  const cv = canvas(size);   // 明暗の自動（AUTO）では、落ちている砂粒（赤）だけ別の画像に
   marks.forEach(m => {
     let x = m.x + ox, y = m.y + oy;
     if (tilted) {
@@ -292,11 +347,11 @@ function image(S, label, frame, pitch, colors, tilted, form) {
       x = TURN === "right" ? size.width - v : v;
       y = TURN === "right" ? u : size.height - u;
     }
-    dc.setFillColor(imgColor(m.color));
+    const dc = cv.fill(m.color);
     if (m.sq) dc.fillRect(new Rect(x - m.d / 2, y - m.d / 2, m.d, m.d));   // ドット数字は四角（V2）
     else dc.fillEllipse(new Rect(x - m.d / 2, y - m.d / 2, m.d, m.d));
   });
-  return dc.getImage();
+  return cv;
 }
 
 // 砂時計のドット。上の砂は くびれ側から、下の砂は 底から 中央寄りに詰める
@@ -463,10 +518,9 @@ function addText(parent, str, font, color) {
   return t;
 }
 
-function addImage(parent, img) {
-  const i = parent.addImage(img);
-  i.imageSize = img.size;
-  return i;
+// 砂時計の画像（image() が返す canvas）を置く
+function addImage(parent, cv) {
+  return cv.add(parent);
 }
 
 function centered(parent, img) {

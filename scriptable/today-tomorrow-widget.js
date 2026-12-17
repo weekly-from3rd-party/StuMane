@@ -40,7 +40,7 @@
 
 // ---------- 設定 ----------
 const CONFIG = {
-  theme: "light",   // "light"（白基調・既定）/ "dark"
+  theme: "auto",    // "auto"（iOS のライト・ダークに合わせる・既定）/ "light"（いつも白）/ "dark"（いつも黒）
   calendars: [],    // 表示するカレンダー名。空 = すべて（例: ["大学", "バイト"]）
 };
 
@@ -73,7 +73,24 @@ const PALETTES = {
 // Parameter「クリア」：iOS のホーム画面「クリア」表示向け。色が消えて不透明度だけで描かれるので、
 // 薄字・点線を濃く、文字を 1 段太く、今・次の予定の印を赤い時刻から縦の棒（形）にする
 const GLASS = PARAMS.some(p => /^(クリア|glass)$/i.test(p));
+// 明暗の自動切り替え（2026-12-17 ユーザー依頼「ダークモードにしたら黒基調に変わるように」）。
+// Parameter に dark・light が無ければ、iOS のライト・ダークに合わせて白・黒が切り替わる（Color.dynamic）。
+// 透明・クリア・ロック画面は今まで通り固定の色
+const AUTO = THEME === "auto" && !CLEAR && !GLASS && !/^accessory/.test(String(config.widgetFamily || ""));
+// 画像（DrawContext）には明暗で変わる色が使えない。無彩色は白の濃淡（インクに対する濃さ）で描いて、
+// 表示するときに tintColor（明暗で変わるインク）で塗る。赤は塗られないよう別の画像にする（canvas）
+const TONE = new Map();
+function autoPalette() {
+  const L = PALETTES.light, D = PALETTES.dark, tone = { ink: 1, dim: 0.63, faint: 0.425, line: 0.16, ghost: 0.115 };
+  const out = {};
+  Object.keys(L).forEach(k => {
+    out[k] = k === "accent" ? L[k] : Color.dynamic(L[k], D[k]);
+    if (tone[k] !== undefined) TONE.set(out[k], tone[k]);
+  });
+  return out;
+}
 const P = (() => {
+  if (AUTO) return autoPalette();
   const base = PALETTES[THEME] || PALETTES.light;
   if (!GLASS) return base;
   const ink = THEME === "dark" ? "#f2f2f2" : "#111111";
@@ -619,7 +636,47 @@ function nextRefresh(D) {
 // 描画・小道具
 // ============================================================
 // クリア表示では画像（ドット）は明るさで描かれ、暗い色は消えてしまう。画像の色だけ白に置き換える
-function imgColor(c) { return GLASS ? new Color("#ffffff", c.alpha) : c; }
+// AUTO のときは無彩色を白の濃淡に（表示するときに tintColor で塗る）
+function imgColor(c) { return GLASS ? new Color("#ffffff", c.alpha) : TONE.has(c) ? new Color("#ffffff", TONE.get(c)) : c; }
+// 画像 1 枚ぶんの入れ物。AUTO のときは赤だけ別の画像に描き、同じ大きさのスタックの背景に敷く
+// （無彩色の画像は tintColor のインクで塗るので、赤が混ざっていると赤も塗られてしまう）
+function canvas(size) {
+  const make = () => {
+    const dc = new DrawContext();
+    dc.size = size;
+    dc.opaque = false;
+    dc.respectScreenScale = true;
+    return dc;
+  };
+  const base = make();
+  let red = null, tone = false;
+  const pick = c => {
+    if (AUTO && c === P.accent) return red || (red = make());
+    if (TONE.has(c)) tone = true;
+    return base;
+  };
+  return {
+    fill(c) { const dc = pick(c); dc.setFillColor(imgColor(c)); return dc; },
+    stroke(c, lw) { const dc = pick(c); dc.setStrokeColor(imgColor(c)); dc.setLineWidth(lw); return dc; },
+    add(parent) {
+      if (red && !tone) {
+        const only = parent.addImage(red.getImage());
+        only.imageSize = size;
+        return only;
+      }
+      let host = parent;
+      if (red) {
+        host = parent.addStack();
+        host.size = size;
+        host.backgroundImage = red.getImage();
+      }
+      const img = host.addImage(base.getImage());
+      img.imageSize = size;
+      if (tone) img.tintColor = P.ink;
+      return img;
+    },
+  };
+}
 
 // ドット文字の画像。点は四角（間を 14% あける）で、画面の画素にそろえてにじませない
 function dotMatrix(text, height, color) {
@@ -643,13 +700,14 @@ function dotMatrix(text, height, color) {
     });
     x += g[0].length + 1;
   });
-  return { image: dc.getImage(), size };
+  return { image: dc.getImage(), size, tone: TONE.has(color) };
 }
 
 function addDots(parent, text, height, color) {
   const d = dotMatrix(text, height, color);
   const img = parent.addImage(d.image);
   img.imageSize = d.size;
+  if (d.tone) img.tintColor = P.ink;
   return img;
 }
 
@@ -665,13 +723,14 @@ function dashImage(len, vertical) {
     const l = Math.min(dash, len - a);
     dc.fillRect(vertical ? new Rect(0, a, t, l) : new Rect(a, 0, l, t));
   }
-  return { image: dc.getImage(), size: dc.size };
+  return { image: dc.getImage(), size: dc.size, tone: TONE.has(P.line) };
 }
 
 function addDashRule(parent, width) {
   const d = dashImage(Math.max(1, Math.floor(width) - 1), false);
   const img = parent.addImage(d.image);
   img.imageSize = d.size;
+  if (d.tone) img.tintColor = P.ink;
   return img;
 }
 
@@ -679,6 +738,7 @@ function addDashRuleV(parent, height) {
   const d = dashImage(Math.max(1, Math.floor(height)), true);
   const img = parent.addImage(d.image);
   img.imageSize = d.size;
+  if (d.tone) img.tintColor = P.ink;
   return img;
 }
 

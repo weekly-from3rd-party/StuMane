@@ -26,7 +26,7 @@
 
 // ---------- 設定 ----------
 const CONFIG = {
-  theme: "light",   // "light"（白基調・既定）/ "dark"
+  theme: "auto",    // "auto"（iOS のライト・ダークに合わせる・既定）/ "light"（いつも白）/ "dark"（いつも黒）
   lists: [],        // 表示するリマインダーのリスト名。空 = すべて（例: ["仕事", "買い物"]）
   undated: false,   // true にすると、期限のない項目も「今日」の後ろに並べる
 };
@@ -60,7 +60,24 @@ const PALETTES = {
 // Parameter「クリア」：iOS のホーム画面「クリア」表示向け。色が消えて不透明度だけで描かれるので、
 // 薄字・罫線・消灯ドットを濃く、文字を 1 段太く、強調（赤）は文字色に。画像は明るさで描かれるので白にする（imgColor）
 const GLASS = PARAMS.some(p => /^(クリア|glass)$/i.test(p));
+// 明暗の自動切り替え（2026-12-17 ユーザー依頼「ダークモードにしたら黒基調に変わるように」）。
+// Parameter に dark・light が無ければ、iOS のライト・ダークに合わせて白・黒が切り替わる（Color.dynamic）。
+// 透明・クリア・ロック画面は今まで通り固定の色
+const AUTO = THEME === "auto" && !CLEAR && !GLASS && !/^accessory/.test(String(config.widgetFamily || ""));
+// 画像（DrawContext）には明暗で変わる色が使えない。無彩色は白の濃淡（インクに対する濃さ）で描いて、
+// 表示するときに tintColor（明暗で変わるインク）で塗る。赤は塗られないよう別の画像にする（canvas）
+const TONE = new Map();
+function autoPalette() {
+  const L = PALETTES.light, D = PALETTES.dark, tone = { ink: 1, dim: 0.63, faint: 0.425, line: 0.16, ghost: 0.115 };
+  const out = {};
+  Object.keys(L).forEach(k => {
+    out[k] = k === "accent" ? L[k] : Color.dynamic(L[k], D[k]);
+    if (tone[k] !== undefined) TONE.set(out[k], tone[k]);
+  });
+  return out;
+}
 const P = (() => {
+  if (AUTO) return autoPalette();
   const base = PALETTES[THEME] || PALETTES.light;
   if (!GLASS) return base;
   const ink = THEME === "dark" ? "#f2f2f2" : "#111111";
@@ -68,7 +85,47 @@ const P = (() => {
 })();
 
 // クリア表示では画像（ドット・線画）は明るさで描かれ、暗い色は消えてしまう。画像の色だけ白に置き換える
-function imgColor(c) { return GLASS ? new Color("#ffffff", c.alpha) : c; }
+// AUTO のときは無彩色を白の濃淡に（表示するときに tintColor で塗る）
+function imgColor(c) { return GLASS ? new Color("#ffffff", c.alpha) : TONE.has(c) ? new Color("#ffffff", TONE.get(c)) : c; }
+// 画像 1 枚ぶんの入れ物。AUTO のときは赤だけ別の画像に描き、同じ大きさのスタックの背景に敷く
+// （無彩色の画像は tintColor のインクで塗るので、赤が混ざっていると赤も塗られてしまう）
+function canvas(size) {
+  const make = () => {
+    const dc = new DrawContext();
+    dc.size = size;
+    dc.opaque = false;
+    dc.respectScreenScale = true;
+    return dc;
+  };
+  const base = make();
+  let red = null, tone = false;
+  const pick = c => {
+    if (AUTO && c === P.accent) return red || (red = make());
+    if (TONE.has(c)) tone = true;
+    return base;
+  };
+  return {
+    fill(c) { const dc = pick(c); dc.setFillColor(imgColor(c)); return dc; },
+    stroke(c, lw) { const dc = pick(c); dc.setStrokeColor(imgColor(c)); dc.setLineWidth(lw); return dc; },
+    add(parent) {
+      if (red && !tone) {
+        const only = parent.addImage(red.getImage());
+        only.imageSize = size;
+        return only;
+      }
+      let host = parent;
+      if (red) {
+        host = parent.addStack();
+        host.size = size;
+        host.backgroundImage = red.getImage();
+      }
+      const img = host.addImage(base.getImage());
+      img.imageSize = size;
+      if (tone) img.tintColor = P.ink;
+      return img;
+    },
+  };
+}
 
 const WEEK = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
@@ -372,22 +429,14 @@ function addTodoRow(parent, it, s, quiet) {
 
 // 丸：済み＝黒い丸、まだ＝灰色の輪（いちばん急ぐものは赤い輪）
 function addCheck(parent, size, done, red) {
-  const dc = new DrawContext();
-  dc.size = new Size(size, size);
-  dc.opaque = false;
-  dc.respectScreenScale = true;
+  const cv = canvas(new Size(size, size));
   if (done) {
-    dc.setFillColor(imgColor(P.ink));
-    dc.fillEllipse(new Rect(0, 0, size, size));
+    cv.fill(P.ink).fillEllipse(new Rect(0, 0, size, size));
   } else {
     const lw = 1.3;
-    dc.setLineWidth(lw);
-    dc.setStrokeColor(imgColor(red ? P.accent : P.faint));
-    dc.strokeEllipse(new Rect(lw / 2, lw / 2, size - lw, size - lw));
+    cv.stroke(red ? P.accent : P.faint, lw).strokeEllipse(new Rect(lw / 2, lw / 2, size - lw, size - lw));
   }
-  const img = parent.addImage(dc.getImage());
-  img.imageSize = new Size(size, size);
-  return img;
+  return cv.add(parent);
 }
 
 // 取り消し線：ウィジェットの文字には無いので、横線の画像を文字の背景に敷く。
@@ -398,7 +447,8 @@ function addStruck(parent, str, font, color) {
   dc.size = new Size(400, 20);
   dc.opaque = false;
   dc.respectScreenScale = true;
-  dc.setFillColor(imgColor(color));
+  // 背景の画像は tintColor で塗れないので、明暗の自動（AUTO）ではライト・ダークのどちらでも見える灰色
+  dc.setFillColor(TONE.has(color) ? new Color("#8c8c8c") : imgColor(color));
   dc.fillRect(new Rect(0, 9.3, 400, 1.4));
   box.backgroundImage = dc.getImage();
   return addText(box, str, font, color);
@@ -526,7 +576,7 @@ function dotMatrix(text, height, color) {
     });
     x += g[0].length + 1;
   });
-  return { image: dc.getImage(), size };
+  return { image: dc.getImage(), size, tone: TONE.has(color) };
 }
 
 // ドット文字の幅（高さ h のとき）
@@ -539,30 +589,23 @@ function addDots(parent, text, height, color) {
   const d = dotMatrix(text, height, color);
   const img = parent.addImage(d.image);
   img.imageSize = d.size;
+  if (d.tone) img.tintColor = P.ink;
   return img;
 }
 
 // 点の列：1=点灯 / 0=消灯 / "a"=赤 / "r"=輪 / "R"=赤い輪
 function addDotRow(parent, states, pitch) {
   const size = new Size(states.length * pitch, pitch);
-  const dc = new DrawContext();
-  dc.size = size;
-  dc.opaque = false;
-  dc.respectScreenScale = true;
+  const cv = canvas(size);
   const d = pitch * 0.72, off = (pitch - d) / 2, lw = Math.max(1, pitch * 0.12);
-  dc.setLineWidth(lw);
   states.forEach((s, i) => {
     if (s === "r" || s === "R") {
-      dc.setStrokeColor(imgColor(s === "R" ? P.accent : P.ink));
-      dc.strokeEllipse(new Rect(i * pitch + off + lw / 2, off + lw / 2, d - lw, d - lw));
+      cv.stroke(s === "R" ? P.accent : P.ink, lw).strokeEllipse(new Rect(i * pitch + off + lw / 2, off + lw / 2, d - lw, d - lw));
     } else {
-      dc.setFillColor(imgColor(s === 1 ? P.ink : s === "a" ? P.accent : P.ghost));
-      dc.fillEllipse(new Rect(i * pitch + off, off, d, d));
+      cv.fill(s === 1 ? P.ink : s === "a" ? P.accent : P.ghost).fillEllipse(new Rect(i * pitch + off, off, d, d));
     }
   });
-  const img = parent.addImage(dc.getImage());
-  img.imageSize = size;
-  return img;
+  return cv.add(parent);
 }
 
 function addText(parent, str, font, color) {
@@ -601,13 +644,14 @@ function dashImage(len, vertical) {
     const l = Math.min(dash, len - a);
     dc.fillRect(vertical ? new Rect(0, a, t, l) : new Rect(a, 0, l, t));
   }
-  return { image: dc.getImage(), size: dc.size };
+  return { image: dc.getImage(), size: dc.size, tone: TONE.has(P.line) };
 }
 
 function addDashRule(parent, width) {
   const d = dashImage(Math.max(1, Math.floor(width) - 1), false);
   const img = parent.addImage(d.image);
   img.imageSize = d.size;
+  if (d.tone) img.tintColor = P.ink;
   return img;
 }
 
@@ -615,6 +659,7 @@ function addDashRuleV(parent, height) {
   const d = dashImage(Math.max(1, Math.floor(height)), true);
   const img = parent.addImage(d.image);
   img.imageSize = d.size;
+  if (d.tone) img.tintColor = P.ink;
   return img;
 }
 

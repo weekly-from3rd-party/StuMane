@@ -6,7 +6,10 @@ let FIXED = 0;
 class FDate extends Date { constructor(...a) { if (a.length) super(...a); else super(FIXED); } static now() { return FIXED; } }
 const num = v => typeof v === 'number' && !isNaN(v);
 class Color { constructor(hex, a = 1) { if (typeof hex !== 'string' || !/^#?[0-9a-f]{6}$/i.test(hex)) throw new TypeError('hex ' + hex); this.hex = hex; this.alpha = a; }
-  static clear() { return new Color('#000000', 0); } static white() { return new Color('#ffffff'); } toString() { return this.hex + (this.alpha !== 1 ? '@' + this.alpha : ''); } }
+  static clear() { return new Color('#000000', 0); } static white() { return new Color('#ffffff'); }
+  // 明暗で変わる色：中身（hex・alpha）はライトの色。dyn にライト・ダークの両方
+  static dynamic(l, d) { if (!(l instanceof Color) || !(d instanceof Color)) throw new TypeError('Color.dynamic'); const c = new Color(l.hex, l.alpha); Object.defineProperty(c, 'dyn', { value: { light: l, dark: d } }); return c; }
+  toString() { return this.hex + (this.alpha !== 1 ? '@' + this.alpha : ''); } }   // 明暗で変わる色もライトの色で出す（dyn で見分ける）
 class Size { constructor(w, h) { if (!num(w) || !num(h)) throw new TypeError('Size'); this.width = w; this.height = h; } }
 class Rect { constructor(x, y, w, h) { if (![x, y, w, h].every(num)) throw new TypeError('Rect'); Object.assign(this, { x, y, width: w, height: h }); } }
 class Point { constructor(x, y) { if (!num(x) || !num(y)) throw new TypeError('Point'); this.x = x; this.y = y; } }
@@ -15,11 +18,11 @@ for (const n of ['systemFont', 'mediumSystemFont', 'semiboldSystemFont', 'boldSy
   Font[n] = s => { if (!num(s)) throw new TypeError(n); return new Font(n, s); };
 class DrawContext {
   rec(o) { if (!this.all) Object.defineProperty(this, 'all', { value: [] }); this.all.push(o); }
-  setFillColor(c) { if (!(c instanceof Color)) throw new TypeError('fill'); this.fill = c; }
+  setFillColor(c) { if (!(c instanceof Color) || c.dyn) throw new TypeError('fill'); this.fill = c; }
   fillEllipse(r) { if (!(r instanceof Rect)) throw new TypeError('ellipse'); (this.ops = this.ops || []).push({ r, c: this.fill }); this.rec({ t: 'fe', r, c: this.fill }); }
   fillRect(r) { if (!(r instanceof Rect)) throw new TypeError('fillRect'); (this.ops = this.ops || []).push({ r, c: this.fill }); this.rec({ t: 'fr', r, c: this.fill }); }
   strokeEllipse(r) { if (!(r instanceof Rect)) throw new TypeError('strokeEllipse'); this.rec({ t: 'se', r, c: this.strokeC, lw: this.lw || 1 }); }
-  setStrokeColor(c) { if (!(c instanceof Color)) throw new TypeError('stroke'); this.strokeC = c; }
+  setStrokeColor(c) { if (!(c instanceof Color) || c.dyn) throw new TypeError('stroke'); this.strokeC = c; }
   setLineWidth(n) { if (!num(n)) throw new TypeError('lineWidth'); this.lw = n; }
   drawImageInRect(img, r) { if (!img || !img.__img || !(r instanceof Rect)) throw new TypeError('drawImageInRect'); this.drawn = { img, pt: new Point(r.x, r.y) }; }
   drawImageAtPoint(img, pt) { if (!img || !img.__img || !(pt instanceof Point)) throw new TypeError('drawImage'); this.drawn = { img, pt }; }

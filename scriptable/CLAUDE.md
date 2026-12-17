@@ -18,7 +18,7 @@ iPhone と iPad（11 インチ）に置く自作のカレンダーウィジェ�
 
 1. **デザインはすべて Nothing 風の白基調で統一する。** ウィジェット・待受・ホーム画面・アプリアイコンのどれも同じ。ユーザーがはっきり好みとして挙げている
    - 暗色や別テイスト（Field・Riso など）は、ユーザーから頼まれたときだけ作る。提案の段階でも白基調の中で案を出す
-   - ウィジェットの `dark` は、暗い壁紙に置くときのための任意の切り替えとして残してある（既定は白）
+   - ウィジェットの色は、既定で iOS のライト・ダークに合わせて白基調・黒基調が切り替わる（2026-12-17 ユーザー依頼「ダークモードにしたら黒基調に変わるように」。4.11 章）。Parameter `light` でいつも白、`dark` でいつも黒
    - Notion「Claude Brain」のデザインテンプレにも「基本白基調（既定）」と記載済み
 2. **iPad は 11 インチ**（834×1194pt）を基準にデザインする
 3. デザインは提案する形で作る。気に入らなければユーザーがその都度新しく指示を出す
@@ -69,11 +69,11 @@ iPhone と iPad（11 インチ）に置く自作のカレンダーウィジェ�
 ### ウィジェット設定の Parameter（カンマ区切り・組み合わせ可）
 - カレンダー名（例 `大学,バイト`）：そのカレンダーだけ表示
 - グループ名（例 `学校`）：▶ →「カレンダーのグループを編集」で作ったグループのカレンダーだけ表示（2026-11-19 ユーザー依頼「表示できるカレンダーを分けたい」→ LAUNCHER のセットのような方式を選択）。iCloud の `today-tomorrow/groups.json`（`[{ name, calendars }]`、iPhone・iPad 共有）。`resolveCalendars` がグループ名を展開し、グループに無い名前はカレンダー名として読む（混ぜて書ける）。編集はシート：＋ 新しいグループ（名前 → `Calendar.forEvents()` の一覧をタップで ✓ →「保存して閉じる」）／グループのタップでカレンダーを選ぶ・名前を変える・削除。▶ のプレビューはグループがあれば、どれで見るか選ぶ（`PREVIEW_NAMES`）
-- `dark`：暗色（暗い壁紙向け。文字が白）
+- 何も書かなければ iOS のライト・ダークに合わせる（4.11 章）。`light`：いつも白／`dark`：いつも暗色（文字が白）
 - `透明`：透明背景（7 章の設定が必要）
 - `クリア`（2026-11-30 にまずカレンダー・COUNTDOWN、同日ユーザー選択で HABIT・TODO・CLOCK・LAUNCHER・HOURGLASS にも。共通部 `GLASS`・`imgColor`・`mono`/`sys`/`addRule` は 7 本同じ。LAUNCHER は黒地タイル（invert）もクリアでは薄い地＋白い線画に、SF Symbols の tintColor も白。2026-11-30 ユーザー依頼「クリア表示で薄くて見えにくい」・見本 `design/clear-mode.png` で承認）：iOS のホーム画面「クリア」表示は色を捨てて不透明度だけで描くとみて、`GLASS` のとき faint 50→85%・rule 16→50%（太さ 1.5pt）・ghost 8→30%、`mono`/`sys` を 1 段太く・11pt 未満は +1pt、強調は赤い点→縦の棒（3pt・`markW`）。赤（TODAY・NOW・NEXT・強調の時刻やドット）も薄く見えるとの指摘（2026-11-30）で、クリアのときは accent を文字色（不透明）に。実機のスクショ（iPad・2026-11-30）で、**文字・スタックの背景は不透明度で白く描かれるが、画像（DrawContext のドット・SF Symbols）は明るさで描かれ、暗い色はほぼ消える**と分かった。そこでクリアのときは画像の色だけ白に置き換える（`imgColor`、不透明度はそのまま）。COUNTDOWN の残り時間のラベル幅は、クリアの +1pt に合わせて広げた（「MO…」と切れていた）、COUNTDOWN の点バーの消灯は白い輪。クリア表示かどうかはウィジェットから判定できないので Parameter で切り替える。明るい壁紙では白い文字自体が読みにくい（クリアの「ダーク」か濃い壁紙を勧めた）。`clear` は透明の別名なので使わない（`glass` は可）。いちばん余裕が少ないのは SE の小 1pt
 - `日付なし`（2026-12-02 ユーザー依頼。まず LAUNCHER、続けて「他のウィジェットでも」）：大・特大の上の日付の見出し（ドット MM.DD・曜日・UPD）を出さない（`NO_DATE`）。カレンダー・TODO の大は空いた 36pt を一覧の予算に足す（予定が 1 件増えることがある）。COUNTDOWN・HABIT は大・特大、CLOCK は中の左下の日付と大の上の行。カレンダーの中（左の日付欄）・特大（今日｜明日の列見出し）は中身なので残す。名前・絞り込み（カレンダー名・習慣名・リスト名・セット名）としては読まない。DASHBOARD の Parameter に書くと全部の枠に渡す
-- 既定値はスクリプト冒頭の `CONFIG`（theme / calendars）
+- 既定値はスクリプト冒頭の `CONFIG`（theme：`auto`・`light`・`dark` / calendars）
 
 ## 4.5 追加ウィジェットの仕様（COUNTDOWN / TODO / HABIT）
 
@@ -150,7 +150,7 @@ iPhone と iPad（11 インチ）に置く自作のカレンダーウィジェ�
 - E の列の形を切り替えると、今入れているものを新しい形の（上の）枠に写す（縦長 ⇄ 小の上）。以前は形ごとに別の枠を覚えていたため、カウントダウンを入れた列の形を変えると前の中身（既定の習慣など）が出て、ユーザーには「カウントダウンがうまく出ない」ように見えた（2026-12-02）
 - 枠ごとの日付の有無（2026-12-02 ユーザー依頼）：▶ →「枠の中身を選ぶ」→ 枠 →「入れるもの・Parameter を変える」か「日付：出す ⇄ 出さない」。枠に `nd: true` を持ち、`drawInto` がその枠の Parameter に `日付なし` を足す。一覧の表示に「・日付なし」
 - ▶ →「中のウィジェットを編集」（2026-11-30 ユーザー依頼「dashboard に作成したものを編集できるように」）：今の並べ方に入っているスクリプトを先頭に 7 本を出し、選ぶと `Safari.open("scriptable:///run?scriptName=名前")` でそのスクリプトを開き直す（それぞれの ▶ メニューが出る。習慣・カウントダウン・アプリ・カレンダーのグループの編集はそこから）。無い名前は案内
-- DASHBOARD の Parameter：セット名、`A`〜`E`（そのウィジェットだけ並べ方を変える）、`dark`・`クリア`（すべての枠に渡す）。スクリプトが無い・古い（`__DASH__` を含まない）枠は案内を出し、ほかの枠はそのまま描く
+- DASHBOARD の Parameter：セット名、`A`〜`E`（そのウィジェットだけ並べ方を変える）、`dark`・`light`・`クリア`（すべての枠に渡す）。スクリプトが無い・古い（`__DASH__` を含まない）枠は案内を出し、ほかの枠はそのまま描く
 - テストは `widgets.js` の DASHBOARD 欄：7 本のソースを `/icloud/名前.js` に置いて、並べ方 4 つ・枠に収まるか（見積もり）・▶ の操作・Parameter・無い／古いスクリプトを確かめる
 
 ### タップ領域の分割（2026-10-06・ユーザー承認済み）
@@ -224,6 +224,17 @@ iPhone と iPad（11 インチ）に置く自作のカレンダーウィジェ�
 - ウィジェットとして置かれたときは案内の文字だけ（取りに行かない）
 - テスト `test/update.js`（npm test に入れた）。harness に `Request`（`run({ net: url => ({ status, body }) })`、null でつながらない。`req.response.statusCode`・`loadString`・`loadJSON`）と `module`（`run({ module: パス })`、既定 `/icloud/<scriptName>.js`、null で無し）を足し、書類フォルダ（`/docs`・`/icloud`）そのものは最初からあることにした。**実機未確認**（`module.filename` の値、iCloud の書類フォルダのパスの一致）
 
+## 4.11 明暗の自動切り替え（2026-12-17 ユーザー依頼「ダークモードにしたら黒基調に変わるようにして」）
+
+- 既定（`CONFIG.theme: "auto"`、Parameter に `dark`・`light` が無い）で、ホーム画面のウィジェットが iOS のライト・ダークに合わせて白基調 ⇄ 黒基調に切り替わる（`AUTO`）。黒基調は V2 の暗色（地 #0f0f0f・インク #f2f2f2・灰 #9a9a9a・薄 #6e6e6e・点線 #3a3a3a・点の灰 #2a2a2a・赤はそのまま）。見本 `design/auto-dark.png`・`design/auto-dark-dashboard.png`
+- **`透明`・`クリア`・ロック画面（accessory）は今まで通り固定の色**（`AUTO` にしない。透明は壁紙の切り抜きが固定なので）。`light`・`dark` も今まで通りの固定の色・1 枚の画像（実機で AUTO がうまくいかないときの逃げ道）
+- しくみ：iOS の明暗はスクリプトから分からない（`Device.isUsingDarkAppearance()` はウィジェットでは使えない）ので、色を `Color.dynamic(ライト, ダーク)` にして iOS に選ばせる（`autoPalette`）。**DrawContext には明暗で変わる色が使えない**（Scriptable の説明書）ので、画像は無彩色を白の濃淡（インクに対する濃さ `TONE`：ink 1・dim 0.63・faint 0.425・line 0.16・ghost 0.115。ライト・ダークどちらの色ともほぼ一致）で描き、置くときに `tintColor = P.ink`（明暗で変わるインク）で塗る。赤が混ざる画像（点の格子・習慣の点・TODO の丸・砂時計・90 度の時計の BEDTIME）は `canvas(size)` で赤だけ別の画像に描き、同じ大きさのスタックの `backgroundImage` に敷いて、その上に塗る画像を置く（赤だけなら 1 枚で塗らない）
+- `imgColor`：クリアは白、AUTO の無彩色は白の濃淡、それ以外はそのまま。ドット文字・点線は `tone` を返し、置くときに塗る。新しく画像を描くときは `canvas()` を使う
+- 個別：TODO の取り消し線（スタックの背景の画像は塗れない）は AUTO では #8c8c8c。ランチャーのタイル #efefef⇄#1c1c1c・ラベル #444444⇄#b5b5b5・キー（地 #efefef⇄#1c1c1c、赤 #d71921⇄#ff4a4a）、ドットアイコンの消灯ドットはタイルの上で #e2e2e2⇄#2c2c2c に見える濃さ（白の 6.5%）、赤いアプリは赤い地に白（塗らない）、SF Symbols は tintColor に明暗で変わる色。dashboard は地・文字・区切りの点線
+- 文字には必ず色を付ける（付けないと iOS の既定の色。砂時計の小のタイマーに無かったので足した）
+- テスト `test/theme.js`（npm test）：全ウィジェット・全サイズ（と dashboard の並べ方 A〜E）を既定で描き、文字・地は明暗で変わる色か赤、画像は「白の濃淡＋明暗で変わる tint」か「赤だけ・塗らない」、赤い地の上は白、を検査。`light`・`dark`・クリア・ロック画面は明暗で変わる色を使わないことも。harness の `Color.dynamic`（`dyn` にライト・ダーク。dump・hex はライトの色）と、DrawContext に明暗で変わる色を渡すと落ちる検査を足した。`test/render.js` は `item.dark` でダークの色・tint の塗りを描く
+- **実機未確認**：DrawContext の画像に tintColor（明暗で変わる色）を付けたとき、ダークで白く塗られるか／赤を敷いたスタックと上の画像がずれないか。だめならドットが黒いまま（暗い地で見えない）になるので、そのときは `light`／`dark` で固定に戻せる
+
 ## 5. デザイントークン
 
 | 役割 | 白（既定） | 暗色 |
@@ -280,6 +291,7 @@ test/fit.js                   機種別の収まり検査
 test/regress.js               回帰テスト
 test/widgets.js               追加ウィジェット（5 本＋TILT＋HOURGLASS）の収まり検査と回帰テスト
 test/update.js                UPDATE（取得・比較・確認・書き込み・失敗時に何も変えない）と manifest.json の整合
+test/theme.js                 明暗の自動切り替え（既定でダークにしたとき固定の色が残らないか）
 test/dump.js                  ウィジェットの中身をツリー表示（デバッグ用）
 assets/wallpaper/             待受背景 PNG（iPhone・iPad）
 assets/icons/                 アプリアイコン PNG 1024px（線画・22 個）と一覧 _overview.png
@@ -319,7 +331,7 @@ iOS はウィジェットを本当に透明にできないので、ウィジェ�
 
 Scriptable はパソコンで動かないため、`test/harness.js` に Scriptable API の模擬環境を用意してある。Node.js 18 以上で動く（追加のインストールは不要）。
 
-- `npm test` は `test/fit.js`・`test/regress.js`・`test/widgets.js`・`test/update.js` を実行する。失敗すると終了コード 1
+- `npm test` は `test/fit.js`・`test/regress.js`・`test/widgets.js`・`test/update.js`・`test/theme.js` を実行する。失敗すると終了コード 1
 - `widgets.js`：追加ウィジェット（COUNTDOWN / TODO / HABIT / CLOCK / LAUNCHER / TILT / HOURGLASS）を 5 機種 × 全サイズ（ロック画面含む）× ケースで収まり検査し、計算・記録・編集・タップ先・回転・ショートカット入力を確かめる
 - `harness.js` の `run({ file })` で対象ファイルを選ぶ。`run({ shortcut: '6:00' })` でショートカットからの実行を模擬（`args.shortcutParameter`、出力は log の `output …`）。リマインダー（`reminders` / `remFail`）、iCloud ファイル、`queryParameters`（`query`）、`URLScheme`、`WidgetDate`（`addDate`）、`SFSymbol`、`Safari.open` の模擬あり。URL は「スキーム:」で始まり空白がなければ通す（calshow は秒数、scriptable は run?scriptName= の形を検査）。収まりの見積もり `H` / `W` と機種表 `DEV` も harness にある
 - `fit.js`：5 機種 × 全サイズ × 8 ケース（通常・今日 1 件・夜・予定過多・長文・空・権限なし・透明未設定）で、高さと省略できない幅が枠に収まるかを見積もる
@@ -354,6 +366,7 @@ Scriptable はパソコンで動かないため、`test/harness.js` に Scriptab
 - SwiftUI と同じく **spacing はスペーサーの前にも入る**。spacing のあるスタックの末尾に伸縮スペーサーを置くと、その分だけ高さが増える（中サイズで一度はみ出しかけた）
 - `new Size(w, 0)` の 0 は「中身に合わせる」。縦罫は `vstack` に `Size(1, 0)`＋スペーサーで全高まで伸ばしている
 - ロック画面（accessory 系）は色と背景が無視されるので、背景を設定しない
+- **DrawContext に `Color.dynamic` は使えない**（画像は白の濃淡で描いて tintColor で塗る。4.11 章）。`Device.isUsingDarkAppearance()` はウィジェットでは使えない。画像を描くときは `canvas()`（AUTO で赤を分ける）、文字には必ず色を付ける
 - 新しい Scriptable API を使うときは、実在することを https://docs.scriptable.app で確かめ、`harness.js` の模擬にも追加する（未知のプロパティ名は検査で落ちる）
 - 実機で未確認の点：`Device.screenSize()` のウィジェット内での値、`presentExtraLarge` / `presentAccessory*` の有無（無い場合は `presentMedium` に代える処理を入れてある）
 
