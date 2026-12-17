@@ -66,17 +66,17 @@ const OTHER = PARAMS.filter(p => !/^(dark|light|透明|clear|クリア|glass|日
 const MODE = OTHER.map(p => MODES[p.toLowerCase()]).find(Boolean) || null;
 const TITLES = OTHER.filter(p => !MODES[p.toLowerCase()]);
 
-// ---------- 色（Nothing デザインテンプレ：白基調） ----------
+// ---------- 色（NOTHING.SYSTEM V2：白・インク・赤 1 つ。2026-12-17 ユーザー依頼「このデザインで新調」） ----------
 const PALETTES = {
   light: {
-    bg: new Color("#ffffff"), ink: new Color("#0d0d0d"), dim: new Color("#5c5c59"),
-    faint: new Color("#0d0d0d", 0.5), rule: new Color("#0d0d0d", 0.16),
-    ghost: new Color("#0d0d0d", 0.08), accent: new Color("#ff3b30"),
+    bg: new Color("#ffffff"), ink: new Color("#111111"), dim: new Color("#666666"),
+    faint: new Color("#999999"), line: new Color("#dddddd"),
+    ghost: new Color("#e4e4e4"), accent: new Color("#d71921"),
   },
   dark: {
-    bg: new Color("#0f0f0f"), ink: new Color("#f2f2f2"), dim: new Color("#a8a8a5"),
-    faint: new Color("#f2f2f2", 0.5), rule: new Color("#ffffff", 0.18),
-    ghost: new Color("#ffffff", 0.08), accent: new Color("#ff3b30"),
+    bg: new Color("#0f0f0f"), ink: new Color("#f2f2f2"), dim: new Color("#9a9a9a"),
+    faint: new Color("#6e6e6e"), line: new Color("#3a3a3a"),
+    ghost: new Color("#2a2a2a"), accent: new Color("#d71921"),
   },
 };
 // Parameter「クリア」：iOS のホーム画面「クリア」表示向け。色が消えて不透明度だけで描かれるので、
@@ -85,9 +85,9 @@ const GLASS = PARAMS.some(p => /^(クリア|glass)$/i.test(p));
 const P = (() => {
   const base = PALETTES[THEME] || PALETTES.light;
   if (!GLASS) return base;
-  const ink = THEME === "dark" ? "#f2f2f2" : "#0d0d0d";
+  const ink = THEME === "dark" ? "#f2f2f2" : "#111111";
   // 赤は色が消えて薄く見えるので、強調も文字色（不透明）にする。強調は形（縦の棒）で分かる
-  return Object.assign({}, base, { faint: new Color(ink, 0.85), rule: new Color(ink, 0.5), ghost: new Color(ink, 0.3), accent: new Color(ink) });
+  return Object.assign({}, base, { faint: new Color(ink, 0.85), line: new Color(ink, 0.5), ghost: new Color(ink, 0.3), accent: new Color(ink) });
 })();
 
 const WEEK = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
@@ -101,21 +101,23 @@ const ROOMY = (() => {
   }
 })();
 
-// 5×7 ドットマトリクス（数字と記号）
+// 5×7 のドット文字（V2：Doto に似せた四角いドット。消えている点は描かない。数字は PDF の形を写した）
+// 「.」「:」は 2×2 の四角（PDF は＋の形だったが、ユーザーの指定で四角に。2026-12-17）。両側に 1 列ずつ空けて数字と離す
 const GLYPHS = {
-  "0": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
-  "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-  "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
-  "3": ["01110", "10001", "00001", "00110", "00001", "10001", "01110"],
+  "0": ["00100", "01010", "10001", "10001", "10001", "01010", "00100"],
+  "1": ["00100", "01100", "10100", "00100", "00100", "00100", "11111"],
+  "2": ["01110", "10001", "00001", "00110", "01000", "10000", "11111"],
+  "3": ["11111", "00001", "00010", "00110", "00001", "10001", "01110"],
   "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-  "5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+  "5": ["11111", "10000", "10110", "11001", "00001", "10001", "01110"],
   "6": ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
-  "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+  "7": ["11111", "00001", "00010", "00010", "00100", "01000", "01000"],
   "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
   "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
-  ":": ["0", "0", "1", "0", "1", "0", "0"],
-  ".": ["0", "0", "0", "0", "0", "0", "1"],
-  "-": ["000", "000", "000", "111", "000", "000", "000"],
+  "/": ["00001", "00001", "00010", "00100", "01000", "10000", "10000"],
+  ":": ["0000", "0110", "0110", "0000", "0110", "0110", "0000"],
+  ".": ["0000", "0000", "0000", "0000", "0000", "0110", "0110"],
+  "-": ["00000", "00000", "00000", "01110", "00000", "00000", "00000"],
 };
 
 // ============================================================
@@ -151,184 +153,260 @@ async function makeWidget(family) {
   return w;
 }
 
-// ---------- 小：いちばん近いカウントダウン（なければ今年の残り） ----------
+// ---------- 小：いちばん上の項目（名前まで／大きな赤いドット数字／進み具合の点／DAYS · 日付） ----------
 function buildSmall(w, D) {
-  w.setPadding(13, 14, 12, 14);
+  const pad = [14, 14, 12, 14];
+  w.setPadding(pad[0], pad[1], pad[2], pad[3]);
   const e = MODE ? { k: "p", p: period(D, MODE) } : showEntries(D, "small")[0];
   if (!e) return;
-  if (e.k === "p") return smallPeriod(w, D, e.p);
-  const it = e.it;
-  w.url = calshow(it.date);
-  const top = hstack(w);
-  top.centerAlignContent();
-  addText(top, it.days ? "NEXT" : "TODAY", mono(11, "semibold"), P.accent);
-  top.addSpacer();
-  addText(top, md(it.date) + " " + WEEK[it.date.getDay()], mono(11), P.dim);
-
+  const cw = widgetBox("small").w - pad[1] - pad[3];
+  const v = bigValue(e, D, false);
+  w.url = calshow(e.k === "cd" ? e.it.date : D.now);
+  leftLine(w, r => { const t = addText(r, v.title, sys(12.5), P.dim); t.minimumScaleFactor = 0.75; return t; });
   w.addSpacer();
-  const big = hstack(w);
-  big.bottomAlignContent();
-  addDots(big, String(it.days), 38, it.hl ? P.accent : P.ink);
-  big.addSpacer(6);
-  addText(big, unit(it.days), mono(12, "semibold"), P.dim);
-  big.addSpacer();
+  leftLine(w, r => addDots(r, v.n, Math.min(44, cw / dotsWidth(v.n, 7) * 7), P.accent));
   w.addSpacer();
-
-  const tl = hstack(w);
-  const title = addText(tl, it.title, sys(16, "semibold"), P.ink);
-  title.lineLimit = 2;
-  title.minimumScaleFactor = 0.75;
-  tl.addSpacer();
+  leftLine(w, r => addDotRow(r, miniBar(e, D, 12), cw / 12));
+  w.addSpacer(7);
+  leftLine(w, r => { const t = addText(r, v.line, mono(11.5, "semibold"), P.ink); t.minimumScaleFactor = 0.8; return t; });
 }
 
-// 小：今年・今月・今週・今日の残り
-function smallPeriod(w, D, p) {
-  w.url = calshow(D.now);
-  const top = hstack(w);
-  top.centerAlignContent();
-  addText(top, p.label, mono(11, "semibold"), P.ink);
-  top.addSpacer();
-  addText(top, p.label === "YEAR" ? String(D.now.getFullYear()) : md(D.now) + " " + WEEK[D.now.getDay()], mono(11), P.dim);
-
-  w.addSpacer();
-  const big = hstack(w);
-  big.bottomAlignContent();
-  const v = leftValue(p);
-  addDots(big, v.n, 34, P.ink);
-  big.addSpacer(6);
-  addText(big, (v.unit || (p.left === 1 ? "DAY" : "DAYS")) + " LEFT", mono(11, "semibold"), P.dim);
-  big.addSpacer();
-  w.addSpacer();
-
-  leftLine(w, r => addDotRow(r, bar(p.ratio, 12), 9.5));
-  w.addSpacer(5);
-  leftLine(w, r => addText(r, pct(p.ratio), mono(12.5, "semibold"), P.ink));
-}
-
-// ---------- 中：選んだ項目（最大 4）を縦に等分した帯 ----------
+// ---------- 中（PDF「02 — COUNTDOWN · M」）：いちばん上の項目を大きく＋週の点、下に DAYS・WK と 2 件目 ----------
 function buildMedium(w, D) {
-  w.setPadding(4, 13, 4, 13);
-  addBands(w, D, showEntries(D, "medium"), ROOMY ? 147 : 140);
+  const pad = [14, 16, 12, 16];
+  w.setPadding(pad[0], pad[1], pad[2], pad[3]);
+  const list = showEntries(D, "medium");
+  if (!list.length) return emptyNote(w);
+  const cw = widgetBox("medium").w - pad[1] - pad[3];
+  mainSide(w, D, list[0], { cw, digits: 42, pitch: 11.5, rows: 5, title: 12.5, label: 12, gap: 8, fill: true, second: list[1] || null, wd: false });
 }
 
-// ---------- 大：日付の見出し＋選んだ項目（最大 6）を等分 ----------
+// ---------- 大：見出し → いちばん上の項目を大きく＋週の点 → 残りの項目を等分した行 ----------
+// DASHBOARD の狭い列（3 分割の 1/3）では、PDF の dashboard のとおり縦に積む（名前・数字・点・DAYS と 2 件目）
 function buildLarge(w, D) {
-  w.setPadding(14, 16, 6, 16);
-  if (!NO_DATE) {
-    dateHeader(w, D, 26);
-    w.addSpacer(4);
-  }
-  addBands(w, D, showEntries(D, "large"), (ROOMY ? 280 : 255) - (NO_DATE ? 0 : 30));
-}
-
-// ---------- 特大（iPad）：日付の見出し＋選んだ項目（最大 12）を 2 列に ----------
-function buildExtraLarge(w, D) {
-  w.setPadding(16, 18, 8, 18);
-  if (!NO_DATE) {
-    dateHeader(w, D, 24);
-    w.addSpacer(4);
-  }
-  const list = showEntries(D, "extraLarge");
-  const half = Math.ceil(list.length / 2);
-  const main = hstack(w);
-  main.spacing = 14;
-  [list.slice(0, half), list.slice(half)].forEach((part, i) => {
-    if (i) {
-      const rule = vstack(main);
-      rule.size = new Size(1, 0);
-      rule.backgroundColor = P.rule;
-      rule.addSpacer();
+  const pad = [16, 18, 12, 18];
+  w.setPadding(pad[0], pad[1], pad[2], pad[3]);
+  const list = showEntries(D, "large");
+  const cw = widgetBox("large").w - pad[1] - pad[3];
+  if (!list.length) return emptyNote(w);
+  if (narrow()) {
+    mainStack(w, D, list[0], { cw, digits: 96, second: list[1] || null });
+    if (list.length > 2) {
+      w.addSpacer(12);
+      addDashRule(w, cw);
+      addRows(w, D, list.slice(2), cw, 0);
+    } else {
+      w.addSpacer();
     }
-    addBands(vstack(main), D, part, 262 - 30, half);
-  });
-}
-
-function dateHeader(w, D, size) {
-  const h = hstack(w);
-  h.centerAlignContent();
-  addDots(h, md(D.now), size, P.ink);
-  h.addSpacer(10);
-  addText(h, WEEK[D.now.getDay()], mono(11, "semibold"), P.ink);
-  h.addSpacer();
-  addText(h, "UPD " + hm(D.now), mono(9), P.faint);
-}
-
-// 項目ごとの帯（上下に伸びるスペーサーで等分・帯の間に罫線）。少ないほど数字と文字が大きい。
-// slots があれば足りない分を空の帯で埋める（特大の 2 列の高さを揃える）
-function addBands(parent, D, list, inner, slots) {
-  const n = Math.max(list.length, slots || 0, 1);
-  if (!list.length) {
-    parent.addSpacer();
-    addNote(parent, "カウントダウンはありません（▶ →「カウントダウンを編集」）", 0, sys(12), P.dim);
-    parent.addSpacer();
     return;
   }
-  const h = inner / n;
-  const z = {
-    dots: clamp(h * 0.42, 12, 28),
-    title: clamp(h * 0.28, 13, 17),
-    label: clamp(h * 0.19, 10, 12),
-    pitch: clamp(h * 0.2, 8, 10),
-  };
+  if (!NO_DATE) {
+    addDateHead(w, D.now, "COUNTDOWN", 26);
+    w.addSpacer(10);
+    addDashRule(w, cw);
+    w.addSpacer(12);
+  }
+  mainSide(w, D, list[0], { cw, digits: NO_DATE ? 56 : 48, pitch: 13, rows: 5, title: 13, label: 12, gap: 8, gap2: 12, second: null, wd: true });
+  if (list.length > 1) {
+    w.addSpacer(12);
+    addDashRule(w, cw);
+    addRows(w, D, list.slice(1), cw, 0);
+  } else {
+    w.addSpacer();
+  }
+}
+
+// ---------- 特大（iPad）：見出し → 左にいちばん上の項目、右に残りの項目（最大 11）を等分した行 ----------
+function buildExtraLarge(w, D) {
+  const pad = [16, 18, 14, 18];
+  w.setPadding(pad[0], pad[1], pad[2], pad[3]);
+  const box = widgetBox("extraLarge"), cw = box.w - pad[1] - pad[3];
+  const list = showEntries(D, "extraLarge");
+  if (!list.length) return emptyNote(w);
+  let head = 0;
+  if (!NO_DATE) {
+    addDateHead(w, D.now, "COUNTDOWN", 24);
+    w.addSpacer(10);
+    addDashRule(w, cw);
+    w.addSpacer(12);
+    head = 24 + 23;
+  }
+  const colW = Math.floor((cw - 18 * 2 - 2) / 2);
+  const main = hstack(w);
+  main.topAlignContent();
+  main.spacing = 18;
+  const left = vstack(main);
+  left.size = new Size(colW, 0);
+  mainSide(left, D, list[0], { cw: colW, digits: 64, pitch: 13, rows: 5, title: 13, label: 12, gap: 10, gap2: 14, second: null, wd: true });
+  left.addSpacer();
+  addDashRuleV(main, box.h - pad[0] - pad[2] - head - 8);
+  const right = vstack(main);
+  right.size = new Size(colW, 0);
+  if (list.length > 1) addRows(right, D, list.slice(1), colW, 0);
+  else right.addSpacer();
+}
+
+// 見出し：ドットの MM.DD ／ 右に曜日（太字）と言葉
+function addDateHead(parent, d, sub, size) {
+  const h = hstack(parent);
+  h.topAlignContent();
+  addDots(h, md(d), size, P.ink);
+  h.addSpacer();
+  const r = vstack(h);
+  r.size = new Size(0, size);
+  rightLine(r, x => addText(x, WEEK[d.getDay()], mono(11.5, "semibold"), P.ink));
+  r.addSpacer();
+  rightLine(r, x => addText(x, sub, mono(10.5), P.dim));
+}
+
+function emptyNote(w) {
+  w.addSpacer();
+  addNote(w, "カウントダウンはありません（▶ →「カウントダウンを編集」）", 0, sys(12), P.dim);
+  w.addSpacer();
+}
+
+// メイン（横）：左に「名前まで」と大きな赤いドット数字、右に進み具合の点（14 列）、下に「DAYS · 6/12」「WK 41 / 70」（と 2 件目）
+function mainSide(parent, D, e, o) {
+  const v = bigValue(e, D, o.wd), pr = progress(e, D, 14 * o.rows);
+  const cols = Math.min(14, pr.states.length), gap = 12;
+  // 幅を決め打ちにする（伸びるスタックに任せると、大きい数字が枠の外へはみ出すことがある）
+  let pitch = o.pitch, leftW = o.cw - cols * pitch - gap;
+  if (leftW < dotsWidth(v.n, 24)) { pitch = Math.max(8, (o.cw - gap - dotsWidth(v.n, 24)) / cols); leftW = o.cw - cols * pitch - gap; }
+  const h = Math.min(o.digits, leftW / dotsWidth(v.n, 7) * 7);
+  const top = hstack(parent);
+  top.topAlignContent();
+  const left = vstack(top);
+  left.size = new Size(Math.floor(leftW), 0);
+  leftLine(left, r => { const t = addText(r, v.title, sys(o.title), P.dim); t.minimumScaleFactor = 0.75; return t; });
+  left.addSpacer(o.gap);
+  leftLine(left, r => addDots(r, v.n, h, P.accent));
+  hgap(top, gap);
+  addDotGrid(top, pr.states, 14, pitch);
+  if (o.fill) parent.addSpacer();
+  else parent.addSpacer(o.gap2);
+  const bt = hstack(parent);
+  bt.centerAlignContent();
+  addText(bt, v.line, mono(o.label, "semibold"), P.ink).minimumScaleFactor = 0.8;
+  bt.addSpacer();
+  addText(bt, pr.label, mono(o.label), P.dim).minimumScaleFactor = 0.8;
+  if (o.second) {
+    bt.addSpacer();
+    addText(bt, secondText(o.second), sys(o.label), P.dim).minimumScaleFactor = 0.7;
+  }
+}
+
+// メイン（縦。DASHBOARD の狭い列）：「COUNTDOWN · 名前」／大きな赤いドット数字／進み具合の点（列の幅いっぱい）／DAYS と 2 件目
+function mainStack(parent, D, e, o) {
+  const v = bigValue(e, D, true), pr = progress(e, D, 70);
+  const name = e.k === "cd" ? e.it.title : PERIOD_NAMES[e.p.label];
+  const hd = hstack(parent);
+  hd.centerAlignContent();
+  addText(hd, "COUNTDOWN · ", mono(10.5), P.dim);
+  addText(hd, name, sys(11.5), P.dim).minimumScaleFactor = 0.7;
+  hd.addSpacer();
+  parent.addSpacer(8);
+  leftLine(parent, r => addDots(r, v.n, Math.min(o.digits, o.cw / dotsWidth(v.n, 7) * 7), P.accent));
+  parent.addSpacer(12);
+  leftLine(parent, r => addDotGrid(r, pr.states, 14, Math.floor(o.cw / 14 * 10) / 10));
+  parent.addSpacer(10);
+  const bt = hstack(parent);
+  bt.centerAlignContent();
+  addText(bt, v.line, mono(11), P.dim).minimumScaleFactor = 0.8;
+  bt.addSpacer();
+  if (o.second) addText(bt, secondText(o.second), sys(11.5), P.dim).minimumScaleFactor = 0.7;
+}
+
+// 残りの項目：等分した行（行の間は点線）。カウントダウン＝「名前 …… ドットの日数　6/12」、残り時間＝「YEAR 点の列 …… 14 d」
+function addRows(parent, D, list, cw, slots) {
+  const n = Math.max(list.length, slots || 0);
   for (let i = 0; i < n; i++) {
-    if (i) addRule(parent);
+    if (i) addDashRule(parent, cw);
     const band = vstack(parent);
     band.addSpacer();
     const e = list[i];
     if (e) {
       const row = hstack(band);
       row.centerAlignContent();
-      row.spacing = 8;
-      if (e.k === "cd") countBand(row, e.it, z);
-      else periodBand(row, e.p, z);
+      if (e.k === "cd") {
+        const t = addText(row, e.it.title, sys(14, "semibold"), P.ink);
+        t.minimumScaleFactor = 0.75;
+        row.addSpacer();
+        if (e.it.days) addDots(row, String(e.it.days), 15, P.ink);
+        else addText(row, "TODAY", mono(12, "semibold"), P.ink);
+        const dt = hstack(row);
+        dt.size = new Size(46, 0);
+        dt.addSpacer();
+        addText(dt, slash(e.it.date), mono(11), P.dim);
+      } else {
+        const p = e.p, v = leftValue(p);
+        fixedText(row, p.label, mono(11, "semibold"), P.dim, (GLASS ? 12 : 11) * 0.62 * 5 + 6);
+        addDotRow(row, miniBar(e, D, 10), 8);
+        row.addSpacer();
+        addDots(row, v.n, 15, P.ink);
+        hgap(row, 4);
+        addText(row, v.short, mono(11, "semibold"), P.dim);   // 残りの単位：日 d／時間 h／分 m（2026-11-30 ユーザー指定）
+      }
       band.url = calshow(e.k === "cd" ? e.it.date : D.now);
     }
     band.addSpacer();
   }
 }
 
-// カウントダウンの帯：「● 12 DAYS  英検 2級  12.12 SAT」（いちばん近い 1 件だけ赤）
-// DASHBOARD の狭い列（3 分割の 1/3・幅 237）では横に入りきらないので、点の間隔を詰め・日付の曜日を省く
+// DASHBOARD の狭い列（3 分割の 1/3・幅 237）
 function narrow() {
   return typeof __DASH__ !== "undefined" && __DASH__.width && __DASH__.width < 300;
 }
 
-function countBand(row, it, z) {
-  const mark = row.addStack();
-  mark.size = GLASS ? new Size(3, z.title * 1.2) : new Size(6, 6);
-  mark.cornerRadius = GLASS ? 1.5 : 3;
-  mark.backgroundColor = it.hl ? P.accent : Color.clear();
-  const num = hstack(row);
-  num.bottomAlignContent();
-  num.size = new Size(z.dots / 7 * 17 + 6 + (GLASS && z.label < 11 ? z.label + 1 : z.label) * 0.66 * 5, 0);
-  if (it.days) {
-    addDots(num, String(it.days), z.dots, it.hl ? P.accent : P.ink);
-    num.addSpacer(4);
-    addText(num, unit(it.days), mono(z.label, "semibold"), P.dim);
-  } else {
-    addText(num, "TODAY", mono(z.title, "semibold"), P.accent);
+// メインの言葉と数字：「茨城大まで」／177／「DAYS · 6/12」（wd で曜日も）。残り時間は「今年の残り」／87／「DAYS · 2026」
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+function bigValue(e, D, wd) {
+  if (e.k === "cd") {
+    const it = e.it;
+    return { title: it.days ? it.title + "まで" : it.title, n: String(it.days), line: (it.days ? "DAYS" : "TODAY") + " · " + slash(it.date) + (wd ? " " + WEEK[it.date.getDay()] : "") };
   }
-  num.addSpacer();
-  const t = addText(row, it.title, sys(z.title, "medium"), P.ink);
-  t.lineLimit = 1;
-  t.minimumScaleFactor = 0.75;
-  row.addSpacer();
-  addText(row, md(it.date) + (narrow() ? "" : " " + WEEK[it.date.getDay()]), mono(z.label), P.dim);
+  const p = e.p, v = leftValue(p);
+  const when = { YEAR: String(D.now.getFullYear()), MONTH: MONTHS[D.now.getMonth()], WEEK: md(D.now), TODAY: md(D.now) }[p.label];
+  return { title: PERIOD_NAMES[p.label] + "の残り", n: v.n, line: (v.unit === "H" ? "HOURS" : v.unit === "M" ? "MIN" : "DAYS") + " · " + when };
 }
 
-// 残り時間の帯：「YEAR ●●●●○ 31 LEFT」（今日は時間か分）
-function periodBand(row, p, z) {
-  const ls = GLASS && z.label < 11 ? z.label + 1 : z.label;   // クリアは mono が 1pt 大きくなる
-  fixedText(row, p.label, mono(z.label, "semibold"), P.dim, ls * 0.66 * 5 + 4);
-  addDotRow(row, bar(p.ratio, 10), narrow() ? Math.min(z.pitch, 8) : z.pitch);
-  row.addSpacer();
-  const v = leftValue(p);
-  const val = hstack(row);
-  val.bottomAlignContent();
-  addDots(val, v.n, z.dots * 0.8, P.ink);
-  val.addSpacer(4);
-  addText(val, v.short, mono(z.label, "semibold"), P.dim);   // 残りの単位：日 d／時間 h／分 m（2026-11-30 ユーザー指定）
+// 2 件目：「農工大 274」
+function secondText(e) {
+  if (e.k === "cd") return e.it.title + " " + (e.it.days ? e.it.days : "TODAY");
+  const v = leftValue(e.p);
+  return PERIOD_NAMES[e.p.label] + " " + v.n + v.short;
 }
+
+// 進み具合の点（PDF のルール 04：済み＝黒・今＝赤い輪・これから＝薄いグレー）。max 個を超えるときは 1 つの点を何週（何日）かまとめる
+// カウントダウン：数え始めの週から目標の週まで（目標は赤い点）「WK 41 / 70」。今年＝週、今月・今週＝日、今日＝時間
+function progress(e, D, max) {
+  let n, cur, label, unitName;
+  if (e.k === "cd") {
+    const it = e.it;
+    n = Math.floor(daysBetween(it.start, it.date) / 7) + 1;
+    cur = Math.min(n - 1, Math.max(0, Math.floor(daysBetween(it.start, D.today) / 7)));
+    unitName = "WK";
+  } else {
+    const now = D.now, y = now.getFullYear(), m = now.getMonth();
+    if (e.p.label === "YEAR") { n = Math.floor((daysBetween(new Date(y, 0, 1), new Date(y + 1, 0, 1)) - 1) / 7) + 1; cur = Math.floor(daysBetween(new Date(y, 0, 1), D.today) / 7); unitName = "WK"; }
+    else if (e.p.label === "MONTH") { n = new Date(y, m + 1, 0).getDate(); cur = now.getDate() - 1; unitName = "DAY"; }
+    else if (e.p.label === "WEEK") { n = 7; cur = (now.getDay() + 6) % 7; unitName = "DAY"; }
+    else { n = 24; cur = now.getHours(); unitName = "H"; }
+  }
+  label = unitName + " " + (cur + 1) + " / " + n;
+  const per = Math.max(1, Math.ceil(n / (max || 70)));
+  const dots = Math.ceil(n / per), c = Math.floor(cur / per);
+  const states = Array.from({ length: dots }, (_, i) => (i < c ? 1 : i === c ? "R" : e.k === "cd" && i === dots - 1 ? "a" : 0));
+  return { states, cur: c, label };
+}
+
+// 小さい点の列（n 個）に縮めた進み具合
+function miniBar(e, D, n) {
+  const pr = progress(e, D, 70), N = pr.states.length;
+  const k = N > 1 ? Math.round(pr.cur / (N - 1) * (n - 1)) : n - 1;
+  return Array.from({ length: n }, (_, i) => (i < k ? 1 : i === k ? "R" : e.k === "cd" && i === n - 1 ? "a" : 0));
+}
+
+function slash(d) { return (d.getMonth() + 1) + "/" + d.getDate(); }
 
 // 残りをドット数字にする値：日（単位なし）／今日は H か M
 function leftValue(p) {
@@ -336,11 +414,9 @@ function leftValue(p) {
   return p.minutes >= 60 ? { n: String(Math.floor(p.minutes / 60)), unit: "H", short: "h" } : { n: String(p.minutes), unit: "M", short: "m" };
 }
 
-function clamp(v, lo, hi) { return Math.round(Math.max(lo, Math.min(hi, v)) * 2) / 2; }
-
 // ---------- 表示する内容（▶ →「表示する内容を選ぶ」。iCloud の countdown/show-<サイズ>.json） ----------
 // 値は "cd:名前"（カウントダウン）か "p:YEAR" など（残り時間）。選んだ順に上から
-const SHOW_MAX = { small: 1, medium: 4, large: 6, extraLarge: 12 };
+const SHOW_MAX = { small: 1, medium: 2, large: 6, extraLarge: 12 };   // 中は V2 でメイン＋2 件目
 const SHOW_LABEL = { small: "小", medium: "中", large: "大", extraLarge: "特大" };
 const PERIOD_NAMES = { YEAR: "今年", MONTH: "今月", WEEK: "今週", TODAY: "今日" };
 
@@ -404,46 +480,46 @@ async function showMenu() {
   writeJson("show-" + family + ".json", pick);
 }
 
-// ---------- ロック画面：長方形（3 行） ----------
+// ---------- ロック画面：長方形（名前まで／ドットの数字と DAYS · 日付） ----------
 function buildRect(w, D) {
   w.addAccessoryWidgetBackground = false;
-  const rows = D.items.slice(0, 3).map(it => ({ left: it.days ? "D-" + it.days : "TODAY", title: it.title }));
-  if (rows.length < 3) {
-    const y = period(D, "YEAR");
-    rows.push({ left: String(D.now.getFullYear()), title: leftText(y) });
-  }
+  const e = MODE ? { k: "p", p: period(D, MODE) } : showEntries(D, "small")[0];
+  if (!e) return;
+  const v = bigValue(e, D, false);
   const box = vstack(w);
-  box.spacing = 1;
-  rows.forEach(r => {
-    const s = hstack(box);
-    s.centerAlignContent();
-    s.spacing = 4;
-    const d = hstack(s);
-    d.size = new Size(44, 0);
-    addText(d, r.left, mono(12, "medium")).minimumScaleFactor = 0.7;
-    d.addSpacer();
-    addText(s, r.title, sys(13, "medium"));
-    s.addSpacer();
-  });
+  box.spacing = 3;
+  leftLine(box, r => { const t = addText(r, v.title, sys(13, "semibold")); t.minimumScaleFactor = 0.7; return t; });
+  const row = hstack(box);
+  row.bottomAlignContent();
+  addDots(row, v.n, Math.min(28, 90 / dotsWidth(v.n, 7) * 7), Color.white());
+  hgap(row, 8);
+  const t = addText(row, v.line, mono(11, "semibold"));
+  t.textOpacity = 0.8;
+  t.minimumScaleFactor = 0.7;
+  row.addSpacer();
 }
 
-// ---------- ロック画面：円形 ----------
+// ---------- ロック画面：円形（名前／ドットの数字） ----------
 function buildCircular(w, D) {
   w.addAccessoryWidgetBackground = true;
-  const it = D.items[0];
-  const y = period(D, "YEAR");
-  const label = it ? it.title.slice(0, 4) : String(D.now.getFullYear());
-  const value = it ? (it.days ? it.days + "日" : "今日") : y.left + "日";
-  centerLine(w, label, sys(10, "semibold")).minimumScaleFactor = 0.7;
-  w.addSpacer(1);
-  centerLine(w, value, mono(16, "semibold")).minimumScaleFactor = 0.6;
+  const e = MODE ? { k: "p", p: period(D, MODE) } : showEntries(D, "small")[0];
+  if (!e) return;
+  const v = bigValue(e, D, false);
+  const name = e.k === "cd" ? e.it.title.slice(0, 4) : PERIOD_NAMES[e.p.label];
+  centerLine(w, name, sys(10, "semibold")).minimumScaleFactor = 0.7;
+  w.addSpacer(3);
+  const r = hstack(w);
+  r.addSpacer();
+  addDots(r, v.n, Math.min(18, 46 / dotsWidth(v.n, 7) * 7), Color.white());
+  r.addSpacer();
 }
 
-// ---------- ロック画面：インライン ----------
+// ---------- ロック画面：インライン（PDF：THU 12.17 · 茨城大 177D） ----------
 function buildInline(w, D) {
-  const it = D.items[0];
-  let s = D.now.getFullYear() + "年 " + leftText(period(D, "YEAR"));
-  if (it) s = it.days ? it.title + "まで あと" + it.days + "日" : "今日は " + it.title;
+  const e = MODE ? { k: "p", p: period(D, MODE) } : showEntries(D, "small")[0];
+  let s = WEEK[D.now.getDay()] + " " + md(D.now) + " · ";
+  if (e && e.k === "cd") s += e.it.days ? e.it.title + " " + e.it.days + "D" : "今日は " + e.it.title;
+  else { const p = e ? e.p : period(D, "YEAR"), v = leftValue(p); s += PERIOD_NAMES[p.label] + " " + v.n + (v.unit || "D"); }
   addText(w, s, sys(12, "medium"));
 }
 
@@ -478,9 +554,28 @@ async function loadData() {
   if (TITLES.length) items = items.filter(it => TITLES.some(t => it.title.includes(t)));
   items.forEach(it => { it.days = daysBetween(today, it.date); it.hl = false; });
   items = items.filter(it => it.days >= 0);
+  const starts = await loadStarts(items, today);
+  items.forEach(it => {
+    const s = parseDate(String(starts["cd:" + it.title] || ""), today);
+    it.start = s && s <= it.date ? s : today;
+  });
   items.sort((a, b) => (a.days - b.days) || a.title.localeCompare(b.title));
   if (items.length) items[0].hl = true;
   return { now, today, items, periods: periods(now), picks: await loadShowPicks() };
+}
+
+// ---------- 数え始め（週の点の始まり。iCloud の countdown/start.json：{ "cd:名前": "YYYY-MM-DD" }） ----------
+// V2（2026-12-17）：登録した日から数える。前から登録してあるものは、この版で初めて表示した日から。▶ の編集で変えられる
+async function loadStarts(items, today) {
+  const v = await readJson("start.json", {});
+  const starts = v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  let changed = false;
+  items.forEach(it => {
+    const k = "cd:" + it.title;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(starts[k] || ""))) { starts[k] = ymd(today); changed = true; }
+  });
+  if (changed) writeJson("start.json", starts);
+  return starts;
 }
 
 // ---------- リマインダーから読む（2026-10-08 ユーザー依頼：優先度「高」・リスト・フラグを自分で選ぶ） ----------
@@ -691,8 +786,22 @@ async function editItems() {
       del.widthWeight = 15;
       del.onTap = () => { items.splice(i, 1); save(); draw(); };
       row.onSelect = async () => {
-        const name = await askText("名前を変える", "ウィジェットに出る名前です。", x.title);
-        if (name) { x.title = name; save(); }
+        const starts = await readJson("start.json", {});
+        const key = "cd:" + x.title;
+        const k = await sheet(x.title, ["名前を変える", "数え始めを変える（いま " + (starts[key] || "まだ") + "）"]);
+        if (k === 0) {
+          const name = await askText("名前を変える", "ウィジェットに出る名前です。", x.title);
+          if (name) {
+            if (starts[key]) { starts["cd:" + name] = starts[key]; delete starts[key]; writeJson("start.json", starts); }
+            x.title = name;
+            save();
+          }
+        } else if (k === 1) {
+          const t = await askText("数え始め", "週の点をこの日から数えます。例：2026/04/01", starts[key] || ymd(new Date()));
+          const d = t ? normalizeStart(t) : null;
+          if (d) { starts[key] = d; writeJson("start.json", starts); }
+          else if (t) await notice("日付が読めません", "2026/04/01 のように書いてください。");
+        }
         draw();
       };
       table.addRow(row);
@@ -800,6 +909,19 @@ function normalizeDate(raw, yearly) {
   return y + "-" + pad2(mo) + "-" + pad2(d);
 }
 
+// 数え始めの日付（年を省いたら、今日より前のいちばん近いその日）
+function normalizeStart(raw) {
+  const t = String(raw).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[年月\/.]/g, "-").replace(/日/g, "").trim();
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/), y, mo, d;
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = t.match(/^(\d{1,2})-(\d{1,2})$/))) {
+    const now = dayStart(new Date(), 0);
+    mo = +m[1]; d = +m[2]; y = now.getFullYear();
+    if (new Date(y, mo - 1, d) > now) y--;
+  } else return null;
+  return validDate(y, mo, d) ? y + "-" + pad2(mo) + "-" + pad2(d) : null;
+}
+
 async function askText(title, message, value) {
   const a = new Alert();
   a.title = title;
@@ -853,15 +975,6 @@ function leftText(p) {
   return p.minutes >= 60 ? "あと " + Math.floor(p.minutes / 60) + "時間" : "あと " + p.minutes + "分";
 }
 
-function unit(days) { return days === 0 ? "D-DAY" : days === 1 ? "DAY" : "DAYS"; }
-
-function bar(ratio, n) {
-  const k = Math.round(ratio * n);
-  return Array.from({ length: n }, (_, i) => (i < k ? 1 : 0));
-}
-
-function pct(ratio) { return Math.floor(ratio * 100) + "%"; }
-
 function daysBetween(a, b) { return Math.round((b - a) / 86400000); }
 
 // 日付の変わり目で更新（大・特大の「今日の残り」のため最長 30 分）
@@ -876,70 +989,71 @@ function nextRefresh(D) {
 // クリア表示では画像（ドット）は明るさで描かれ、暗い色は消えてしまう。画像の色だけ白に置き換える
 function imgColor(c) { return GLASS ? new Color("#ffffff", c.alpha) : c; }
 
-function dotMatrix(text, height, color, ghost) {
+// ドット文字の画像。点は四角（間を 14% あける）で、画面の画素にそろえてにじませない（V2）
+function dotMatrix(text, height, color) {
   const glyphs = String(text).split("").map(c => GLYPHS[c] || GLYPHS["-"]);
-  const pitch = height / 7;
+  let scale = 3;
+  try { scale = Device.screenScale() || 3; } catch (e) { /* 既定のまま */ }
+  const px = Math.max(2, Math.round(height / 7 * scale));      // 1 マスの画素数
+  const pitch = px / scale, dot = (px - Math.max(1, Math.round(px * 0.14))) / scale;
+  const rows = Math.max(...glyphs.map(g => g.length));
   const cols = glyphs.reduce((n, g) => n + g[0].length, 0) + glyphs.length - 1;
-  const size = new Size(cols * pitch, height);
+  const size = new Size(cols * pitch, rows * pitch);
   const dc = new DrawContext();
   dc.size = size;
   dc.opaque = false;
   dc.respectScreenScale = true;
-  const d = pitch * 0.8, off = (pitch - d) / 2;
-  const dot = (c, r, col) => {
-    dc.setFillColor(imgColor(col));
-    dc.fillEllipse(new Rect(c * pitch + off, r * pitch + off, d, d));
-  };
+  dc.setFillColor(imgColor(color));
   let x = 0;
-  glyphs.forEach((g, gi) => {
-    const gw = g[0].length;
-    for (let r = 0; r < 7; r++) {
-      for (let c = 0; c < gw; c++) {
-        if (g[r][c] === "1") dot(x + c, r, color);
-        else if (ghost) dot(x + c, r, ghost);
-      }
-    }
-    x += gw;
-    if (gi < glyphs.length - 1) {
-      if (ghost) for (let r = 0; r < 7; r++) dot(x, r, ghost);
-      x += 1;
-    }
+  glyphs.forEach(g => {
+    g.forEach((line, r) => {
+      for (let c = 0; c < line.length; c++) if (line[c] === "1") dc.fillRect(new Rect((x + c) * pitch, r * pitch, dot, dot));
+    });
+    x += g[0].length + 1;
   });
   return { image: dc.getImage(), size };
 }
 
+// ドット文字の幅（高さ h のとき）
+function dotsWidth(text, h) {
+  const glyphs = String(text).split("").map(c => GLYPHS[c] || GLYPHS["-"]);
+  return (glyphs.reduce((n, g) => n + g[0].length, 0) + glyphs.length - 1) * h / 7;
+}
+
 function addDots(parent, text, height, color) {
-  const d = dotMatrix(text, height, color, P.ghost);
+  const d = dotMatrix(text, height, color);
   const img = parent.addImage(d.image);
   img.imageSize = d.size;
   return img;
 }
 
-// 点の列：1=点灯 / 0=消灯 / "a"=赤 / "r"=輪 / "R"=赤い輪
-function addDotRow(parent, states, pitch) {
-  const size = new Size(states.length * pitch, pitch);
+// 点の格子（cols 列）・点の列。1＝済み（黒）／0＝これから（薄いグレー）／"a"＝目標（赤い点）／"r"＝灰色の輪／
+// "R"＝今（赤い輪と赤い点）／"K"＝今・済み（赤い輪と黒い点）。クリアでは赤が消えるので、目標は白抜きの輪
+function addDotGrid(parent, states, cols, pitch) {
+  const rows = Math.ceil(states.length / cols), wcols = Math.min(cols, states.length);
+  const size = new Size(wcols * pitch, rows * pitch);
   const dc = new DrawContext();
   dc.size = size;
   dc.opaque = false;
   dc.respectScreenScale = true;
-  const d = pitch * 0.72, off = (pitch - d) / 2, lw = Math.max(1, pitch * 0.12);
-  dc.setLineWidth(lw);
-  states.forEach((s, i) => {
-    if (s === "r" || s === "R") {
-      dc.setStrokeColor(imgColor(s === "R" ? P.accent : P.ink));
-      dc.strokeEllipse(new Rect(i * pitch + off + lw / 2, off + lw / 2, d - lw, d - lw));
-    } else if (GLASS && !s) {
-      dc.setStrokeColor(imgColor(P.faint));           // クリア：消灯は白い輪（薄い塗りは消えるため）
-      dc.strokeEllipse(new Rect(i * pitch + off + lw / 2, off + lw / 2, d - lw, d - lw));
-    } else {
-      dc.setFillColor(imgColor(s === 1 ? P.ink : s === "a" ? P.accent : P.ghost));
-      dc.fillEllipse(new Rect(i * pitch + off, off, d, d));
-    }
+  const d = pitch * 0.66, lw = Math.max(1, pitch * 0.09), ring = pitch * 0.94 - lw;
+  const disc = (cx, cy, dia, c) => { dc.setFillColor(imgColor(c)); dc.fillEllipse(new Rect(cx - dia / 2, cy - dia / 2, dia, dia)); };
+  const circle = (cx, cy, c) => { dc.setStrokeColor(imgColor(c)); dc.setLineWidth(lw); dc.strokeEllipse(new Rect(cx - ring / 2, cy - ring / 2, ring, ring)); };
+  states.forEach((st, i) => {
+    const cx = (i % cols + 0.5) * pitch, cy = (Math.floor(i / cols) + 0.5) * pitch;
+    if (st === 1) disc(cx, cy, d, P.ink);
+    else if (st === "a") { if (GLASS) circle(cx, cy, P.ink); else disc(cx, cy, d, P.accent); }
+    else if (st === "r") circle(cx, cy, P.faint);
+    else if (st === "R") { circle(cx, cy, P.accent); disc(cx, cy, d * 0.78, P.accent); }
+    else if (st === "K") { circle(cx, cy, P.accent); disc(cx, cy, d * 0.78, P.ink); }
+    else disc(cx, cy, d, P.ghost);
   });
   const img = parent.addImage(dc.getImage());
   img.imageSize = size;
   return img;
 }
+
+function addDotRow(parent, states, pitch) { return addDotGrid(parent, states, states.length, pitch); }
 
 function addText(parent, str, font, color) {
   const t = parent.addText(String(str));
@@ -965,11 +1079,56 @@ function addNote(parent, text, indent, font, color) {
   s.addSpacer();
 }
 
-function addRule(parent) {
+// 点線（区切り。PDF のルール 05）。ウィジェットの実寸は取れないので、長さは枠の大きさ（widgetBox）から割り出して渡す
+function dashImage(len, vertical) {
+  const t = GLASS ? 1.5 : 1, dash = 2, gap = 2;
+  const dc = new DrawContext();
+  dc.size = vertical ? new Size(t, len) : new Size(len, t);
+  dc.opaque = false;
+  dc.respectScreenScale = true;
+  dc.setFillColor(imgColor(P.line));
+  for (let a = 0; a < len - 0.5; a += dash + gap) {
+    const l = Math.min(dash, len - a);
+    dc.fillRect(vertical ? new Rect(0, a, t, l) : new Rect(a, 0, l, t));
+  }
+  return { image: dc.getImage(), size: dc.size };
+}
+
+function addDashRule(parent, width) {
+  const d = dashImage(Math.max(1, Math.floor(width) - 1), false);
+  const img = parent.addImage(d.image);
+  img.imageSize = d.size;
+  return img;
+}
+
+function addDashRuleV(parent, height) {
+  const d = dashImage(Math.max(1, Math.floor(height)), true);
+  const img = parent.addImage(d.image);
+  img.imageSize = d.size;
+  return img;
+}
+
+// 横の固定の間（固定スペーサーは高さの見積もりで高さとして数えられるので、幅だけの空スタックを使う）
+function hgap(parent, w) {
+  const g = parent.addStack();
+  g.size = new Size(w, 0);
+  return g;
+}
+
+function rightLine(parent, add) {
   const r = hstack(parent);
-  r.size = new Size(0, GLASS ? 1.5 : 1);
-  r.backgroundColor = P.rule;
   r.addSpacer();
+  return add(r);
+}
+
+// ウィジェットの枠の大きさ（実寸は取れないので、画面の大きさから機種別の表で選ぶ。DASHBOARD の枠ではその幅）
+function widgetBox(family) {
+  if (typeof __DASH__ !== "undefined" && __DASH__.width) return { w: __DASH__.width, h: family === "medium" || family === "small" ? 170 : 342 };
+  let z = { width: 393, height: 852 }, pad = false;
+  try { z = Device.screenSize(); pad = Device.isPad(); } catch (e) { /* 既定のまま */ }
+  const short = Math.min(z.width, z.height), long = Math.max(z.width, z.height);
+  const t = pad ? [155, 342, 342] : short >= 428 ? [170, 364, 382] : short >= 390 ? [158, 338, 354] : long >= 812 ? [155, 329, 345] : [148, 321, 324];
+  return { w: family === "small" ? t[0] : family === "extraLarge" ? 715 : t[1], h: family === "large" || family === "extraLarge" ? t[2] : t[0] };
 }
 
 function leftLine(parent, add) {

@@ -58,33 +58,36 @@ const CASES = {
     check(`${file} 収まり（最も余裕が少ない: ${tight}）`, !bad);
   }
 
-  // ---------- COUNTDOWN ----------
+  // ---------- COUNTDOWN（V2：いちばん上の項目を大きく＋週の点。ドット数字は dump で "80" のように読める）----------
   let r = await run({ file: 'countdown-widget.js', family: 'medium', now: T(0, 10, 30) });
   let t = dump(r.w);
+  const C0 = 'countdown-widget.js';
   const bandsOf = w => w.children.filter(c => c.url);
-  check('COUNTDOWN 今年の残り（10/05 → あと 87 日）', (await run({ file: 'countdown-widget.js', family: 'accessoryInline', now: T(0, 10, 30), param: 'ないもの' })).w.children[0].text === '2026年 あと 87日');
-  check('COUNTDOWN 中：おまかせは近い順 3 件＋今年を等分の帯に（間に罫線）', bandsOf(r.w).length === 4 && t.indexOf('冬休み') < t.indexOf('期末試験') && t.indexOf('誕生日') < t.indexOf('"YEAR"')
-    && r.w.children.filter(c => !c.url && c.backgroundColor).length === 3, t.slice(0, 300));
-  check('COUNTDOWN 最も近い 1 件だけ赤', (t.match(/●RED/g) || []).length === 1 && t.indexOf('●RED') < t.indexOf('冬休み'));
-  t = dump((await run({ file: 'countdown-widget.js', family: 'accessoryRectangular', now: T(0, 10, 30) })).w) + dump(r.w);
-  check('COUNTDOWN 毎年の日付（03-14 → 来年 3/14 で D-160）', t.includes('"D-160"') && t.includes('"03.14 SUN"'));
-  r = await run({ file: 'countdown-widget.js', family: 'small', now: new FDate(2026, 11, 24, 9) });
-  t = dump(r.w);
-  check('COUNTDOWN 当日は TODAY / D-DAY', t.includes('"TODAY"') && t.includes('"D-DAY"'));
-  r = await run({ file: 'countdown-widget.js', family: 'accessoryInline', now: new FDate(2026, 11, 25, 9) });
-  check('COUNTDOWN 過ぎた日付は出さない', r.w.children[0].text === '期末試験まで あと31日', r.w.children[0].text);
-  r = await run({ file: 'countdown-widget.js', family: 'accessoryInline', now: T(0, 10), param: '期末' });
-  check('COUNTDOWN Parameter で名前を絞り込み', r.w.children[0].text === '期末試験まで あと112日', r.w.children[0].text);
-  r = await run({ file: 'countdown-widget.js', family: 'large', now: T(0, 10, 30) });
-  t = dump(r.w);
-  check('COUNTDOWN 大：おまかせは近い順＋今年', bandsOf(r.w).length === 4 && t.includes('"YEAR"'), String(bandsOf(r.w).length));
-  t = dump((await run({ file: 'countdown-widget.js', family: 'medium', now: T(0, 10, 30), param: 'クリア' })).w);
-  check('COUNTDOWN クリア：強調は縦の棒（赤ではなく文字色）・罫線は濃く 1.5pt・文字は 1 段太く', !t.includes('#ff3b30') && !t.includes('●RED') && /H 3x[\d.]+ bg#0d0d0d/.test(t) && /H 0x1\.5/.test(t) && !t.includes('regularMono'), t.slice(0, 400));
+  const imgsOf = n => n.kind === 'image' ? [n] : (n.children || []).flatMap(imgsOf);
+  const inl = async o => (await run(Object.assign({ file: C0, family: 'accessoryInline', now: T(0, 10, 30) }, o))).w.children[0].text;
+  check('COUNTDOWN 今年の残り（10/05 → あと 87 日。インラインは「MON 10.05 · 今年 87D」）', (await inl({ param: 'ないもの' })) === 'MON 10.05 · 今年 87D', await inl({ param: 'ないもの' }));
+  check('COUNTDOWN 中：おまかせは近い 1 件を大きく（名前まで・赤いドット数字・週の点・DAYS · 日付・WK）＋下に今年', t.includes('"冬休みまで"') && t.includes('"80"]') && t.includes('"DAYS · 12/24"') && t.includes('"WK 1 / 12"') && t.includes('"今年 87d"'), t.slice(0, 400));
   {
-    const w = (await run({ file: 'countdown-widget.js', family: 'large', now: T(0, 10, 30), param: 'クリア' })).w;
-    const imgs = n => n.kind === 'image' ? [n] : (n.children || []).flatMap(imgs);
-    const cols = new Set(imgs(w).flatMap(i => i.src.ops || []).map(o => o.c.hex));
-    check('COUNTDOWN クリア：ドット数字・点バーは白で描く', cols.size && [...cols].every(h => h === '#ffffff'), [...cols].join(','));
+    const im = imgsOf(r.w), num = im.find(i => (dump(i).match(/"80"/))), grid = im.find(i => i.imageSize.width > 100 && i.imageSize.height < 20);
+    const cols = i => [...new Set((i.src.ops || []).map(o => o.c.hex))];
+    check('COUNTDOWN 赤はいちばん上の数字と、今週の輪・目標の点だけ', !!num && cols(num).join() === '#d71921' && !!grid && cols(grid).includes('#d71921') && !t.includes('#d71921'), (num ? cols(num) : []).join() + ' / ' + (grid ? cols(grid) : []).join());
+    check('COUNTDOWN 数え始め：初めて表示した日（今日）を countdown/start.json に残す', JSON.parse(FILES.get('/icloud/countdown/start.json'))['cd:冬休み'] === '2026-10-05', FILES.get('/icloud/countdown/start.json'));
+  }
+  check('COUNTDOWN 毎年の日付（03-14 → 来年 3/14 で 160 日）', (await inl({ param: '誕生日' })) === 'MON 10.05 · 誕生日 160D' && dump((await run({ file: C0, family: 'large', now: T(0, 10, 30) })).w).includes('"3/14"'));
+  r = await run({ file: C0, family: 'small', now: new FDate(2026, 11, 24, 9) });
+  t = dump(r.w);
+  check('COUNTDOWN 当日は名前だけ・0・TODAY', t.includes('"冬休み"') && t.includes('"0"]') && t.includes('"TODAY · 12/24"'), t.slice(0, 300));
+  check('COUNTDOWN 過ぎた日付は出さない', (await inl({ now: new FDate(2026, 11, 25, 9) })) === 'FRI 12.25 · 期末試験 31D', await inl({ now: new FDate(2026, 11, 25, 9) }));
+  check('COUNTDOWN Parameter で名前を絞り込み', (await inl({ now: T(0, 10), param: '期末' })) === 'MON 10.05 · 期末試験 112D', await inl({ now: T(0, 10), param: '期末' }));
+  r = await run({ file: C0, family: 'large', now: T(0, 10, 30) });
+  t = dump(r.w);
+  check('COUNTDOWN 大：おまかせは近い 1 件を大きく＋残りと今年を等分の行（間は点線）', t.includes('"冬休みまで"') && bandsOf(r.w).length === 3 && t.indexOf('"期末試験"') < t.indexOf('"誕生日"') && t.indexOf('"誕生日"') < t.indexOf('"YEAR"') && t.includes('"COUNTDOWN"'), String(bandsOf(r.w).length));
+  t = dump((await run({ file: C0, family: 'medium', now: T(0, 10, 30), param: 'クリア' })).w);
+  check('COUNTDOWN クリア：赤は使わない・文字は 1 段太く', !t.includes('#d71921') && !t.includes('regularMono'), t.slice(0, 400));
+  {
+    const w = (await run({ file: C0, family: 'large', now: T(0, 10, 30), param: 'クリア' })).w;
+    const cols = new Set(imgsOf(w).flatMap(i => i.src.ops || []).map(o => o.c.hex));
+    check('COUNTDOWN クリア：ドット数字・点・点線は白で描く（点線は 1.5pt）', cols.size && [...cols].every(h => h === '#ffffff') && /x1\.5\]/.test(dump(w)), [...cols].join(','));
   }
   {
     reset();
@@ -151,17 +154,17 @@ const CASES = {
     r = await run({ file: C, family: 'large', now: T(0, 10, 30) });
     t = dump(r.w);
     const lb = bandsOf(r.w);
-    check('COUNTDOWN 選ぶ：大は選んだ順に選んだものだけ', lb.length === 4 && t.indexOf('"MONTH"') < t.indexOf('"WEEK"') && t.indexOf('"WEEK"') < t.indexOf('"TODAY"') && t.includes('期末試験') && !t.includes('冬休み') && !t.includes('"YEAR"'), t.slice(0, 200));
-    check('COUNTDOWN 選ぶ：今日は時間で（13 h）・赤は出ている中で近いもの', t.includes('"h"') && (t.match(/●RED/g) || []).length === 1);
-    check('COUNTDOWN 選ぶ：帯のタップ先（残り時間→今日・カウントダウン→その日）', lb[0].url === 'calshow:' + Math.floor(T(0, 10, 30).getTime() / 1000 - 978307200) && lb[3].url === 'calshow:' + Math.floor(new FDate(2027, 0, 25).getTime() / 1000 - 978307200));
-    check('COUNTDOWN 選ぶ：ほかのサイズはおまかせのまま', bandsOf((await run({ file: C, family: 'medium', now: T(0, 10, 30) })).w).length === 4);
-    // 中（サイズ 1）：5 件目は断る
-    r = await run({ file: C, app: true, now: T(0, 10, 30), sheets: [1, 1, 0, 1, 2, 3, 4, 7], alerts: [0] });
-    check('COUNTDOWN 選ぶ：中は最大 4 件', r.log.some(l => l.includes('最大 4 件')) && JSON.parse(FILES.get('/icloud/countdown/show-medium.json')).length === 4);
+    check('COUNTDOWN 選ぶ：大は選んだ順（1 つ目＝今月を大きく、残りは行）', t.includes('"今月の残り"') && lb.length === 3 && t.indexOf('"WEEK"') < t.indexOf('"TODAY"') && t.indexOf('"TODAY"') < t.indexOf('"期末試験"') && !t.includes('冬休み') && !t.includes('"YEAR"'), t.slice(0, 300));
+    check('COUNTDOWN 選ぶ：今日は時間で（13 h）・今月は日の点（DAY 5 / 31）', t.includes('"h"') && t.includes('"13"]') && t.includes('"DAY 5 / 31"'));
+    check('COUNTDOWN 選ぶ：行のタップ先（残り時間→今日・カウントダウン→その日）', lb[0].url === 'calshow:' + Math.floor(T(0, 10, 30).getTime() / 1000 - 978307200) && lb[2].url === 'calshow:' + Math.floor(new FDate(2027, 0, 25).getTime() / 1000 - 978307200));
+    check('COUNTDOWN 選ぶ：ほかのサイズはおまかせのまま', dump((await run({ file: C, family: 'medium', now: T(0, 10, 30) })).w).includes('"冬休みまで"'));
+    // 中（サイズ 1）：3 件目は断る（中は V2 でメイン＋2 件目の 2 件まで）
+    r = await run({ file: C, app: true, now: T(0, 10, 30), sheets: [1, 1, 0, 1, 2, 7], alerts: [0] });
+    check('COUNTDOWN 選ぶ：中は最大 2 件', r.log.some(l => l.includes('最大 2 件')) && JSON.parse(FILES.get('/icloud/countdown/show-medium.json')).length === 2);
     // 小：1 件だけ大きく
     await run({ file: C, app: true, now: T(0, 10, 30), sheets: [1, 0, 5, 7] });
     t = dump((await run({ file: C, family: 'small', now: T(0, 10, 30) })).w);
-    check('COUNTDOWN 選ぶ：小は選んだ 1 件を大きく', t.includes('"期末試験"') && !t.includes('冬休み'));
+    check('COUNTDOWN 選ぶ：小は選んだ 1 件を大きく', t.includes('"期末試験まで"') && !t.includes('冬休み'));
     await run({ file: C, app: true, now: T(0, 10, 30), sheets: [1, 2, 8] });
     check('COUNTDOWN 選ぶ：選択を外すとおまかせに戻る', dump((await run({ file: C, family: 'large', now: T(0, 10, 30) })).w).includes('冬休み'));
     reset();
@@ -183,16 +186,20 @@ const CASES = {
     await ed([async tb => { btn(tb, '冬休み', '✕'); btn(tb, '期末試験', '✕'); btn(tb, '誕生日', '✕'); await tap(tb, '＋ カレンダーの予定から選ぶ'); await tap(tb, '＋ リマインダーから選ぶ'); },
       async tb => { seen = tb.lines(); await tap(tb, 'ゼミ発表'); }, async tb => { await tap(tb, '書類提出'); }]);
     let lt = await large();
-    check('COUNTDOWN 編集：カレンダー（月の見出しつき）とリマインダーをタップで選ぶ', seen.includes('2026年10月') && lt.includes('"ゼミ発表"') && lt.includes('"D-5"') && lt.includes('"書類提出"') && !lt.includes('旅行') && !lt.includes('冬休み'), seen.slice(0, 4).join(' / '));
+    check('COUNTDOWN 編集：カレンダー（月の見出しつき）とリマインダーをタップで選ぶ', seen.includes('2026年10月') && lt.includes('"ゼミ発表まで"') && lt.includes('"5"]') && lt.includes('"書類提出"') && !lt.includes('旅行') && !lt.includes('冬休み'), seen.slice(0, 4).join(' / '));
     lt = await large({ events: [ev('ゼミ発表', T(7, 13), '大学', 'e1')] });
-    check('COUNTDOWN 編集：元の予定の日付を変えると合わせて変わる', lt.includes('"D-7"') && !lt.includes('"D-5"'));
+    check('COUNTDOWN 編集：元の予定の日付を変えると合わせて変わる', lt.includes('"7"]') && lt.includes('"DAYS · 10/12"') && !lt.includes('"DAYS · 10/10"'));
     lt = await large({ rems: [] });
     check('COUNTDOWN 編集：リマインダーを完了にすると出ない', !lt.includes('書類提出') && lt.includes('ゼミ発表'));
     await ed([async tb => { await tap(tb, '＋ 自分で入れる'); }], { sheets: [1], texts: ['記念日', '１２月１日'] });
     await ed([async tb => { await tap(tb, '＋ 自分で入れる'); }], { sheets: [0], texts: ['文化祭', '10/20'] });
-    await ed([async tb => { await tap(tb, 'ゼミ発表'); }], { texts: ['ゼミ発表（本番）'] });
+    await ed([async tb => { await tap(tb, 'ゼミ発表'); }], { sheets: [0], texts: ['ゼミ発表（本番）'] });
     lt = await large();
-    check('COUNTDOWN 編集：自分で入れる（毎年・年なしの日付）と名前の変更', lt.includes('"記念日"') && lt.includes('12.01') && lt.includes('"文化祭"') && lt.includes('10.20') && lt.includes('"ゼミ発表（本番）"'), JSON.stringify(FILES.get('/icloud/countdown/items.json')));
+    check('COUNTDOWN 編集：自分で入れる（毎年・年なしの日付）と名前の変更', lt.includes('"記念日"') && lt.includes('"12/1"') && lt.includes('"文化祭"') && lt.includes('"10/20"') && lt.includes('ゼミ発表（本番）'), JSON.stringify(FILES.get('/icloud/countdown/items.json')));
+    // 行のタップ →「数え始めを変える」：週の点をその日から数える（名前を変えても数え始めは引き継ぐ）
+    await ed([async tb => { await tap(tb, 'ゼミ発表（本番）'); }], { sheets: [1], texts: ['2026/9/1'] });
+    lt = dump((await run({ file: C, family: 'medium', now: T(0, 10, 30), events: EVS, reminders: RS })).w);
+    check('COUNTDOWN 編集：数え始めを変える（WK は 9/1 から数える）', JSON.parse(FILES.get('/icloud/countdown/start.json'))['cd:ゼミ発表（本番）'] === '2026-09-01' && lt.includes('"WK 5 / 6"'), FILES.get('/icloud/countdown/start.json') + ' ' + lt.slice(0, 300));
     await ed([async tb => { await tap(tb, '＋ カレンダーの予定から選ぶ'); }, async tb => { await tap(tb, 'ゼミ発表'); }]);
     check('COUNTDOWN 編集：もう一度タップで外す', !(await large()).includes('ゼミ発表'));
     reset();
@@ -206,14 +213,14 @@ const CASES = {
   check('COUNTDOWN リマインダー：初期はどれも読まない', !(await cdTexts()).includes('レポート提出'));
   await run({ file: C, app: true, now: T(0, 10, 30), reminders: REMS, sheets: [6, 0, 1, 3], texts: ['カウントダウン'] });
   let ct = await cdTexts();
-  check('COUNTDOWN リマインダー：優先度「高」とリストを選ぶと出る（期限の日まで）', ct.includes('"レポート提出"') && ct.includes('"英検"') && ct.includes('"D-3"') && !ct.includes('ライブ') && !ct.includes('ふつうの用事'), JSON.stringify(FILES.get('/icloud/countdown/settings.json')));
+  check('COUNTDOWN リマインダー：優先度「高」とリストを選ぶと出る（期限の日まで）', ct.includes('"レポート提出まで"') && ct.includes('"英検"') && ct.includes('"3"]') && !ct.includes('ライブ') && !ct.includes('ふつうの用事'), JSON.stringify(FILES.get('/icloud/countdown/settings.json')));
   r = await run({ file: C, now: T(0, 10, 30), shortcut: ['ライブ', '期限なし'] });
   check('COUNTDOWN フラグ：ショートカットから名前を受け取って保存', r.log.includes('output ' + JSON.stringify('フラグ付き 2 件を保存しました')), r.log.join(' | '));
   ct = await cdTexts();
   check('COUNTDOWN フラグ：オフのうちは出さない', !ct.includes('"ライブ"'));
   await run({ file: C, app: true, now: T(0, 10, 30), reminders: REMS, sheets: [6, 0, 2, 3] });
   ct = await cdTexts();
-  check('COUNTDOWN フラグ：オンにすると出る（優先度はオフに戻した）', ct.includes('"ライブ"') && ct.includes('"英検"') && !ct.includes('"レポート提出"') && !ct.includes('期限なし'));
+  check('COUNTDOWN フラグ：オンにすると出る（優先度はオフに戻した）', ct.includes('"ライブ"') && ct.includes('英検') && !ct.includes('レポート提出') && !ct.includes('期限なし'));
   reset();
 
   // ---------- TODO ----------
@@ -703,10 +710,13 @@ const CASES = {
     FILES.set('/icloud/dashboard/layout.json', JSON.stringify({ sets: [{ name: 'メイン', layout: 'E', e: ['T', 'T', 'T'], split: '111', slots: { E: Array(9).fill({ w: 'countdown', p: '' }) } }] }));
     r = await run({ file: Dsh, family: 'extraLarge', pad: true, now: T(0, 10, 30) });
     {
-      const cd = slotsOf(r.w)[0], rows = [];
-      const walk = n => (n.children || []).forEach(c => { if (c.kind === 'stack' && c.spacing === 8) rows.push(c); walk(c); });
-      walk(cd);
-      check('DASHBOARD 1/3 のカウントダウン：残り時間の単位（d・h）まで横に収まる（点バー 10・曜日を省く）', rows.length === 5 && rows.every(x => W(x) <= cd.size.width - 32) && dump(cd).includes('"h"') && dump(cd).includes('"d"') && dump(cd).includes('"12.24"'), rows.map(x => Math.round(W(x))).join(','));
+      // V2：狭い列は PDF の dashboard のとおり縦に積む（COUNTDOWN · 名前／大きな数字／点／DAYS と 2 件目）→ 残りは行
+      const cd = slotsOf(r.w)[0], imgs = n => n.kind === 'image' ? [n] : (n.children || []).flatMap(imgs);
+      const rows = cd.children.filter(c => c.url);
+      const widest = Math.max(...imgs(cd).map(i => i.imageSize.width));
+      const t = dump(cd);
+      check('DASHBOARD 1/3 のカウントダウン：縦に積んで列の幅に収まる（点・数字・行・単位 d・h）', t.includes('"COUNTDOWN · "') && t.includes('"今年"') && widest <= cd.size.width - 32 && rows.length === 3 && rows.every(x => W(x) <= cd.size.width - 32) && t.includes('"h"') && t.includes('"d"') && t.includes('"12/24"'),
+        widest + ' ' + rows.map(x => Math.round(W(x))).join(',') + ' ' + t.slice(0, 300));
     }
     FILES.delete('/icloud/countdown/show-large.json');
     FILES.delete('/icloud/dashboard/layout.json');

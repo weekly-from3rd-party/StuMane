@@ -107,10 +107,33 @@ function validate(n, p = 'W') {
 }
 const timerText = n => { const t = Math.abs(Math.floor((FIXED - n.date.getTime()) / 1000)), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = t % 60;
   return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(sec).padStart(2, '0'); };
+// V2 の四角いドット数字（fillRect）を文字に読み戻す（テスト用）。読めなければ null
+const V2G = { '0': ['00100', '01010', '10001', '10001', '10001', '01010', '00100'], '1': ['00100', '01100', '10100', '00100', '00100', '00100', '11111'],
+  '2': ['01110', '10001', '00001', '00110', '01000', '10000', '11111'], '3': ['11111', '00001', '00010', '00110', '00001', '10001', '01110'],
+  '4': ['00010', '00110', '01010', '10010', '11111', '00010', '00010'], '5': ['11111', '10000', '10110', '11001', '00001', '10001', '01110'],
+  '6': ['00110', '01000', '10000', '11110', '10001', '10001', '01110'], '7': ['11111', '00001', '00010', '00010', '00100', '01000', '01000'],
+  '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'], '9': ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
+  '/': ['00001', '00001', '00010', '00100', '01000', '10000', '10000'], ':': ['0000', '0110', '0110', '0000', '0110', '0110', '0000'],
+  '.': ['0000', '0000', '0000', '0000', '0000', '0110', '0110'], '-': ['00000', '00000', '00000', '01110', '00000', '00000', '00000'] };
+function readDots(img) {
+  const ops = (img.draw || []).filter(o => o.t === 'fr');
+  if (!ops.length || ops.length !== (img.draw || []).length) return null;
+  const pitch = img.size.height / 7, cols = Math.round(img.size.width / pitch);
+  const g = Array.from({ length: 7 }, () => Array(cols).fill('0'));
+  for (const o of ops) { const c = Math.round(o.r.x / pitch), r = Math.round(o.r.y / pitch); if (r < 0 || r > 6 || c < 0 || c >= cols) return null; g[r][c] = '1'; }
+  let x = 0, out = '';
+  while (x < cols) {
+    const hit = Object.entries(V2G).find(([, b]) => x + b[0].length <= cols && b.every((row, r) => row === g[r].slice(x, x + row.length).join('')));
+    if (!hit) return null;
+    out += hit[0]; x += hit[1][0].length + 1;
+  }
+  return out;
+}
 function dump(n, ind = '') {
   if (n.kind === 'date') return ind + `{${n.style === 'timer' ? timerText(n) : n.style} ${n.font.name.replace('SystemFont', '').replace('Monospaced', 'Mono')} ${n.font.size}${n.textColor ? ' ' + n.textColor : ''}}\n`;
   if (n.kind === 'text') return n.text === '' ? '' : ind + `"${n.text}"  <${n.font.name.replace('SystemFont', '').replace('Monospaced', 'Mono')} ${n.font.size}${n.textColor ? ' ' + n.textColor : ''}>\n`;
-  if (n.kind === 'image') return ind + (n.symbol ? `[SF ${n.symbol} ${n.imageSize.width}${n.tintColor ? ' ' + n.tintColor : ''}${n.url ? ' → ' + n.url : ''}]\n` : `[DOT ${n.imageSize.width.toFixed(1)}x${n.imageSize.height}]\n`);
+  if (n.kind === 'image') { const dt = n.symbol ? null : readDots(n.src);
+    return ind + (n.symbol ? `[SF ${n.symbol} ${n.imageSize.width}${n.tintColor ? ' ' + n.tintColor : ''}${n.url ? ' → ' + n.url : ''}]\n` : `[DOT ${n.imageSize.width.toFixed(1)}x${n.imageSize.height}${dt ? ' "' + dt + '"' : ''}]\n`); }
   if (n.kind === 'spacer') return '';
   if (n.size && n.size.width === 6 && n.size.height === 6) return ind + `(${n.backgroundColor.alpha ? '●RED' : '·'})\n`;
   let s = ind + (n.kind === 'widget' ? 'WIDGET' : n.dir === 'h' ? 'H' : 'V') + (n.size ? ` ${n.size.width}x${n.size.height}` : '') + (n.backgroundColor && n.kind !== 'widget' && n.cornerRadius ? ' bg' + n.backgroundColor : '') + (n.url ? ' → ' + n.url : '') + '\n';
@@ -206,4 +229,4 @@ function ascii(img, cell) {
     if (g[y] && x < W && x >= 0) g[y][x] = c.alpha > 0.5 ? '#' : (g[y][x] === '#' ? '#' : '.'); });
   return g.map(row => row.join('')).join('\n');
 }
-module.exports = { ascii, run, dump, FDate, shot, FILES, PENDING, reset, H, W, DEV, timerText };
+module.exports = { ascii, readDots, run, dump, FDate, shot, FILES, PENDING, reset, H, W, DEV, timerText };
