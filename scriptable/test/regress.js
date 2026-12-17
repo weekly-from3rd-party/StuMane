@@ -21,7 +21,7 @@ let fail = 0; const check = (n, ok, x = '') => { if (!ok) fail++; console.log((o
   }
   // カレンダーのグループ（▶ メニューの最後「カレンダーのグループを編集」。iCloud の today-tomorrow/groups.json）
   {
-    const titles = n => [...dump(n).matchAll(/"([^"]+)"  <medium/g)].map(m => m[1]).filter(t => !/^\d\d:\d\d$/.test(t));
+    const titles = n => [...dump(n).matchAll(/"([^"]+)"  <(?:medium|semibold) /g)].map(m => m[1]).filter(t => !/^\d\d:\d\d$/.test(t));
     const ev2 = [D.ev('講義', D.T(0, 13), D.T(0, 14), '', false, '大学'), D.ev('シフト', D.T(0, 15), D.T(0, 18), '', false, 'バイト'), D.ev('映画', D.T(0, 19), D.T(0, 21), '', false, '個人')];
     // メニュー 5 番目（iPhone）→ ＋ 新しいグループ → 名前 → 大学・バイトに ✓ → 保存
     r = await run({ app: true, now: D.T(0, 11), events: ev2, sheets: [5, 0, 0, 2, 3], texts: ['学校'] });
@@ -46,36 +46,38 @@ let fail = 0; const check = (n, ok, x = '') => { if (!ok) fail++; console.log((o
   r = await run({ family: 'medium', now: D.T(0, 11), events: D.A, param: 'クリア' });
   {
     const t = dump(r.w);
-    const lg = dump((await run({ family: 'large', now: D.T(0, 11), events: D.A, param: 'クリア' })).w);
-    check('クリア：強調は縦の棒（3pt・赤ではなく文字色）・薄字 85%・文字は 1 段太く', /H 3x14\.3 bg#0d0d0d/.test(t) && !t.includes('#ff3b30') && lg.includes('@0.85') && !t.includes('regularMono') && !r.errs.length, t.slice(0, 300));
+    const lg = dump((await run({ family: 'large', now: D.T(0, 8), events: D.MANY, param: 'クリア' })).w);
+    check('クリア：強調は縦の棒（3pt・赤ではなく文字色）・薄字 85%・文字は 1 段太く', /H 3x14\.3 bg#111111/.test(t) && !t.includes('#d71921') && lg.includes('@0.85') && !t.includes('regularMono') && !r.errs.length, t.slice(0, 300));
     const imgs = n => n.kind === 'image' ? [n] : (n.children || []).flatMap(imgs);
     const cols = new Set(imgs(r.w).flatMap(i => i.src.ops || []).map(o => o.c.hex));
     check('クリア：ドット数字は白で描く（暗い色の画像はクリア表示で消えるため）', cols.size && [...cols].every(h => h === '#ffffff'), [...cols].join(','));
-    check('クリア：カレンダー名として扱わない（予定が出る）', t.includes('英語') || /"[^"]+"  <semibold 13/.test(t));
+    check('クリア：カレンダー名として扱わない（予定が出る）', /"[^"]+"  <(semibold|bold) 13/.test(t));
   }
   {
     const a = dump((await run({ family: 'large', now: D.T(0, 11), events: D.MANY })).w), b = dump((await run({ family: 'large', now: D.T(0, 11), events: D.MANY, param: '日付なし,大学' })).w);
     const rows = x => (x.match(/"[^"]+"  <(semibold|medium) 14\.5/g) || []).length;
-    check('日付なし：大の日付の見出しが消え、空いた分だけ予定が増える（カレンダー名としては読まない）', !b.includes('"UPD') && a.includes('"UPD') && rows(b) > rows(a), rows(a) + '→' + rows(b));
+    check('日付なし：大の日付の見出しが消え、空いた分だけ予定が増える（カレンダー名としては読まない）', !b.includes(' EVENTS"') && a.includes(' EVENTS"') && rows(b) > rows(a), rows(a) + '→' + rows(b));
   }
   // 時刻ラベル：前日〜／翌日まで／24:00／終日
   r = await run({ family: 'large', now: D.T(0, 0, 30), events: [D.ev('夜間観察', D.T(-1, 22), D.T(0, 1), '野外'), D.ev('徹夜', D.T(0, 20), D.T(1, 0), ''),
                   D.ev('夜行バス', D.T(0, 23), D.T(1, 2), '札幌駅')] });
   const txt = dump(r.w);
   check('前日から続く予定は「前日」', txt.includes('"前日"'));
-  check('24時ちょうどは「24:00」', txt.includes('"24:00"'));
-  check('翌日にまたぐ終了は「翌02:00」', txt.includes('"翌02:00"'));
-  // 終わった予定：特大の今日だけ、最後に終わった 1 件を薄字＋DONE で残す。ほかのサイズは出さない
+  check('24時ちょうどは「〜24:00」', txt.includes('"〜24:00"'));
+  check('翌日にまたぐ終了は「〜翌02:00」（2 行目は「〜終了・場所」）', txt.includes('"〜翌02:00・札幌駅"'));
+  // 終わった予定：特大・大の今日は、最後に終わった 1 件を灰色で残す（大は今日が全部入るときだけ）。中は出さない
   r = await run({ family: 'extraLarge', now: D.T(0, 14, 30), events: D.A });
   const xl = dump(r.w);
-  check('特大：最後に終わった 1 件だけ残す（DONE）', xl.includes('"徳永研 ミーティング"') && !xl.includes('"生物学概論"') && !xl.includes('"環境共生学演習"') && !xl.includes('"夜間観察"') && xl.includes('"DONE"'));
-  check('特大：残した予定は赤くしない（次の予定が赤）', /"バイト（無印）"/.test(xl) && (xl.match(/#ff3b30/g) || []).length >= 1 && !/"DONE"\s+<[^>]*#ff3b30/.test(xl));
-  for (const fam of ['medium', 'large']) {
-    r = await run({ family: fam, now: D.T(0, 14, 30), events: D.A });
-    check(fam + '：終わった予定は出さない', !dump(r.w).includes('"徳永研 ミーティング"') && !dump(r.w).includes('"DONE"'));
-  }
+  check('特大：最後に終わった 1 件だけ残す（時刻を灰色に）', xl.includes('"徳永研 ミーティング"') && /"13:00"  <semiboldMono 12\.5 #666666>/.test(xl) && !xl.includes('"生物学概論"') && !xl.includes('"環境共生学演習"') && !xl.includes('"夜間観察"'));
+  check('特大：残した予定は赤くしない（次の予定の時刻だけ赤）', /"17:00"  <semiboldMono 12\.5 #d71921>/.test(xl) && /"13:00"  <semiboldMono 12\.5 #666666>/.test(xl) && (xl.match(/#d71921/g) || []).length === 1);
+  r = await run({ family: 'medium', now: D.T(0, 14, 30), events: D.A });
+  check('medium：終わった予定は出さない', !dump(r.w).includes('"徳永研 ミーティング"'));
+  r = await run({ family: 'large', now: D.T(0, 14, 30), events: D.A });
+  check('large：終わった予定は最後の 1 件だけ（時刻を灰色に）', dump(r.w).includes('"徳永研 ミーティング"') && /"13:00"  <semiboldMono 12\.5 #666666>/.test(dump(r.w)) && !dump(r.w).includes('"生物学概論"'));
+  r = await run({ family: 'large', now: D.T(0, 9, 55), events: D.MANY });
+  check('large：今日が入りきらないときは終わった予定を出さない', !dump(r.w).includes('"今日の予定9"') && dump(r.w).includes('"今日の予定10"') && dump(r.w).includes('件"'));
   r = await run({ family: 'extraLarge', now: D.T(0, 0, 30), events: D.A });
-  check('特大：終わった予定が無ければ DONE なし', !dump(r.w).includes('"DONE"'));
+  check('特大：終わった予定が無ければ今日の列に灰色の時刻はない', !/<semiboldMono 12\.5 #666666>/.test(dump(r.w.children[0].children[0])));
   console.log(fail ? `\n${fail} 件失敗` : '\n全ケース OK');
   process.exitCode = fail ? 1 : 0;
 })().catch(e => { console.log('THROW', e.stack); process.exitCode = 1; });
