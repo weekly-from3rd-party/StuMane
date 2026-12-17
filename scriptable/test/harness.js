@@ -63,11 +63,12 @@ class UITableRow {
   get texts() { return this.cells.filter(c => c.type === 'text').map(c => c.title).join(' '); }
 }
 const FILES = new Map(), DIRS = new Set();
+const hasDir = d => DIRS.has(d) || d === '/docs' || d === '/icloud';   // 書類フォルダそのものは最初からある
 const fmOf = root => ({ documentsDirectory: () => root, joinPath: (a, b) => a.replace(/\/$/, '') + '/' + b,
   fileExists: p => FILES.has(p) || DIRS.has(p), createDirectory: (p, i) => { if (i !== true) throw new TypeError('mkdir'); DIRS.add(p); },
-  readImage: p => FILES.get(p), writeImage: (p, img) => { if (!img || !img.__img) throw new TypeError('writeImage'); if (!DIRS.has(p.slice(0, p.lastIndexOf('/')))) throw new Error('no dir'); FILES.set(p, img); },
+  readImage: p => FILES.get(p), writeImage: (p, img) => { if (!img || !img.__img) throw new TypeError('writeImage'); if (!hasDir(p.slice(0, p.lastIndexOf('/')))) throw new Error('no dir'); FILES.set(p, img); },
   readString: p => { const v = FILES.get(p); if (typeof v !== 'string') throw new Error('readString ' + p); return v; },
-  writeString: (p, v) => { if (typeof v !== 'string') throw new TypeError('writeString'); if (!DIRS.has(p.slice(0, p.lastIndexOf('/')))) throw new Error('no dir'); FILES.set(p, v); },
+  writeString: (p, v) => { if (typeof v !== 'string') throw new TypeError('writeString'); if (!hasDir(p.slice(0, p.lastIndexOf('/')))) throw new Error('no dir'); FILES.set(p, v); },
   listContents: d => { if (typeof d !== 'string') throw new TypeError('listContents'); const pre = d.replace(/\/$/, '') + '/'; return [...FILES.keys()].filter(k => k.startsWith(pre) && !k.slice(pre.length).includes('/')).map(k => k.slice(pre.length)); },
   downloadFileFromiCloud: p => { if (typeof p !== 'string') throw new TypeError('download'); return Promise.resolve(); } });
 const FileManager = { local: () => fmOf('/docs'), iCloud: () => fmOf('/icloud') };
@@ -179,7 +180,14 @@ async function run(o) {
   class Note extends Notification { async schedule() { for (const k of ['identifier', 'title', 'body', 'threadIdentifier', 'openURL']) if (typeof this[k] !== 'string') throw new TypeError('Notification.' + k);
     if (this.openURL && !okUrl(this.openURL)) throw new TypeError('openURL ' + this.openURL);
     if (this.trigger) PENDING.set(this.identifier || String(PENDING.size), this); else log.push('notify ' + this.title + '｜' + this.body); } }
-  const ctx = vm.createContext({ Notification: Note, Date: FDate, Color, Size, Rect, Point, Font, DrawContext, ListWidget, Alert, FileManager, Data, WebView: WV, Image: { fromData: d => { if (!d || !d.__b64) throw new TypeError('Image.fromData'); return { __img: true, size: new Size(180, 180), name: 'b64' }; } }, console, Reminder, Calendar, SFSymbol,
+  class Request {
+    constructor(url) { if (typeof url !== 'string' || !/^https:\/\/[^\s]+$/.test(url)) throw new TypeError('Request ' + url); this.url = url; this.method = 'GET'; this.headers = {}; this.timeoutInterval = 60; this.response = null; }
+    async go() { if (typeof this.timeoutInterval !== 'number' || typeof this.headers !== 'object') throw new TypeError('Request props'); log.push('fetch ' + this.url);
+      const r = o.net ? o.net(this.url) : null; if (!r) throw new Error('The Internet connection appears to be offline.'); this.response = { url: this.url, statusCode: r.status, headers: {} }; return r.body; }
+    async loadString() { return String(await this.go()); }
+    async loadJSON() { return JSON.parse(await this.go()); } }
+  const modulePath = o.module === undefined ? '/icloud/' + (o.scriptName || 'Widget') + '.js' : o.module;
+  const ctx = vm.createContext({ Notification: Note, Request, module: modulePath === null ? undefined : { filename: modulePath, exports: {} }, Date: FDate, Color, Size, Rect, Point, Font, DrawContext, ListWidget, Alert, FileManager, Data, WebView: WV, Image: { fromData: d => { if (!d || !d.__b64) throw new TypeError('Image.fromData'); return { __img: true, size: new Size(180, 180), name: 'b64' }; } }, console, Reminder, Calendar, SFSymbol,
     UITable, UITableRow, UITableCell,
     Safari: { open: u => { if (!okUrl(u)) throw new TypeError('Safari.open ' + u); log.push('open ' + u); } },
     URLScheme: { forRunningScript: () => 'scriptable:///run?scriptName=' + encodeURIComponent(o.scriptName || 'Widget') },

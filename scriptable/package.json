@@ -3,7 +3,7 @@
   "private": true,
   "description": "Scriptable 用ウィジェット TODAY / TOMORROW・COUNTDOWN・TODO・HABIT（Nothing 白基調）",
   "scripts": {
-    "test": "node test/fit.js && node test/regress.js && node test/widgets.js",
+    "test": "node test/fit.js && node test/regress.js && node test/widgets.js && node test/update.js",
     "dump": "node test/dump.js"
   },
   "engines": { "node": ">=18" }

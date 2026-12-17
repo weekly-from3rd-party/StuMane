@@ -10,7 +10,8 @@ iPhone と iPad（11 インチ）に置く自作のカレンダーウィジェ�
 
 - 動作環境：iOS アプリ **Scriptable**（JavaScript でウィジェットを書けるアプリ）
 - 成果物：ウィジェットごとに **1 ファイル**。ユーザーが Scriptable に全文を貼り付けて使う
-  - `today-tomorrow-widget.js`（カレンダー）／`countdown-widget.js`（残り時間＋カウントダウン）／`todo-widget.js`（リマインダー）／`habit-widget.js`（習慣トラッカー）／`clock-widget.js`（時計・世界時計）／`launcher-widget.js`（アプリランチャー）／`tilt-clock-widget.js`（90 度回した時計・ロック画面用）／`hourglass-widget.js`（iOS タイマーと連動する砂時計）
+  - `today-tomorrow-widget.js`（カレンダー）／`countdown-widget.js`（残り時間＋カウントダウン）／`todo-widget.js`（リマインダー）／`habit-widget.js`（習慣トラッカー）／`clock-widget.js`（時計・世界時計）／`launcher-widget.js`（アプリランチャー）／`tilt-clock-widget.js`（90 度回した時計・ロック画面用）／`hourglass-widget.js`（iOS タイマーと連動する砂時計）／`dashboard-widget.js`（特大 1 つにほかを並べる）
+  - `update.js`（ウィジェットではない。GitHub の main から上の 9 本をまとめて Scriptable に入れる。4.10 章）
 - 全体の目的：待受（ロック画面）・ホーム画面・アプリアイコン・ウィジェットを、同じデザイン言語で一から作り直すこと。ウィジェットはその一部
 
 ## 2. ユーザーが明示したルール
@@ -212,6 +213,17 @@ iPhone と iPad（11 インチ）に置く自作のカレンダーウィジェ�
   - `design/v2-calendar.png`（全サイズ・クリア・暗色・ロック画面）、`design/v2-calendar-compare.png`（PDF の大と並べたもの）
 - PDF どおりにできないところ（ユーザーに説明済み）：書体（Doto・Space Mono → 自前のドット・SF Mono）／時計の時刻・砂時計の残り時間はタイマー表示のまま／取り消し線は線の画像で代用（だめなら灰色の文字だけ）／カウントダウンの週の点は登録日から（編集で変えられるように）／ロック画面の大きい時計は iOS のもの
 
+## 4.10 UPDATE（`update.js`・まとめて最新にする）
+
+- 2026-12-17 ユーザー依頼「（9 本を 1 本ずつ保存するのではなく）まとめて添付する方法はないかな？」。リポジトリが公開（public）なので、Scriptable から GitHub の最新版をまとめて取り込むスクリプトにした。ユーザーは update.js を 1 回だけ Scriptable に保存し、以後は一覧から update をタップするだけ
+- どのファイルをどの名前で入れるかは `manifest.json`（`{ scripts: [{ file, name }] }`）。update.js が GitHub から毎回読むので、**ウィジェットを足したら manifest.json にも足す**（テストが `*-widget.js` の入れ忘れを検査）。名前は dashboard が読む名前（calendar・countdown・todo・habit・clock・launcher・hourglass）と dashboard・tilt-clock
+- 流れ：①API `api.github.com/repos/weekly-from3rd-party/StuMane/commits/main` でいちばん新しいコミットの SHA・題・日時（取れなければ `main` のまま。未認証の API は 1 時間 60 回で、携帯回線は IP を共有するため）②`raw.githubusercontent.com/…/<SHA>/scriptable/manifest.json` ③一覧の全部と update.js 自身を**先に全部取る**（SHA で取るので raw の一時保存〔約 5 分〕で古い版をつかまない）。1 本でも取れない・1 行目が `// Variables used by Scriptable.` でない（404 の文字や HTML）なら、何も変えずに止める ④今の中身と比べ、すでに最新なら「すでに最新です」だけ ⑤確認（GitHub の日時と題・置き換え・まだ無い・変わりなし）→「置き換えて、無いものも足す」／「置き換えだけ」／「やめる」⑥書き込み（自分自身は最後。今の名前のまま）→ 結果
+- 置き場所は `module.filename`（このスクリプト）と同じフォルダ。iCloud の書類フォルダと同じなら `FileManager.iCloud()`（読む前に `downloadFileFromiCloud`）、違えば `FileManager.local()`。`module` が無ければ iCloud（使えなければ端末）
+- manifest の名前・ファイル名は形を検査（`/`・`\`・`:`・先頭の `.` を拒否、ファイル名は `英数.js`）。フォルダの外には書かない
+- **GitHub に送れていない変更は update では取れない**。push が失敗したら、そのことと「update ではまだ取れない（送ったファイルで貼り替える）」をユーザーに伝える
+- ウィジェットとして置かれたときは案内の文字だけ（取りに行かない）
+- テスト `test/update.js`（npm test に入れた）。harness に `Request`（`run({ net: url => ({ status, body }) })`、null でつながらない。`req.response.statusCode`・`loadString`・`loadJSON`）と `module`（`run({ module: パス })`、既定 `/icloud/<scriptName>.js`、null で無し）を足し、書類フォルダ（`/docs`・`/icloud`）そのものは最初からあることにした。**実機未確認**（`module.filename` の値、iCloud の書類フォルダのパスの一致）
+
 ## 5. デザイントークン
 
 | 役割 | 白（既定） | 暗色 |
@@ -254,6 +266,8 @@ launcher-widget.js            アプリランチャー
 tilt-clock-widget.js          90 度回した時計（ロック画面用・30 分刻み）
 hourglass-widget.js           iOS タイマーと連動する砂時計
 dashboard-widget.js           特大 1 つにほかの 7 本を並べる（読み込み方式）
+update.js                     GitHub の main から 9 本をまとめて Scriptable に入れる（4.10 章）
+manifest.json                 update.js が読む一覧（GitHub のファイル名 → Scriptable の名前）
 HOURGLASS.md                  砂時計のショートカットの作り方（ユーザー向け）
 HABIT-NOTIFY.md               HABIT の通知の設定とオートメーションの作り方（ユーザー向け）
 COUNTDOWN.md                  カウントダウンの編集・リマインダーを出す設定・フラグ用ショートカット（ユーザー向け）
@@ -265,6 +279,7 @@ test/data.js                  テスト用の予定データ
 test/fit.js                   機種別の収まり検査
 test/regress.js               回帰テスト
 test/widgets.js               追加ウィジェット（5 本＋TILT＋HOURGLASS）の収まり検査と回帰テスト
+test/update.js                UPDATE（取得・比較・確認・書き込み・失敗時に何も変えない）と manifest.json の整合
 test/dump.js                  ウィジェットの中身をツリー表示（デバッグ用）
 assets/wallpaper/             待受背景 PNG（iPhone・iPad）
 assets/icons/                 アプリアイコン PNG 1024px（線画・22 個）と一覧 _overview.png
@@ -304,7 +319,7 @@ iOS はウィジェットを本当に透明にできないので、ウィジェ�
 
 Scriptable はパソコンで動かないため、`test/harness.js` に Scriptable API の模擬環境を用意してある。Node.js 18 以上で動く（追加のインストールは不要）。
 
-- `npm test` は `test/fit.js`・`test/regress.js`・`test/widgets.js` を実行する。失敗すると終了コード 1
+- `npm test` は `test/fit.js`・`test/regress.js`・`test/widgets.js`・`test/update.js` を実行する。失敗すると終了コード 1
 - `widgets.js`：追加ウィジェット（COUNTDOWN / TODO / HABIT / CLOCK / LAUNCHER / TILT / HOURGLASS）を 5 機種 × 全サイズ（ロック画面含む）× ケースで収まり検査し、計算・記録・編集・タップ先・回転・ショートカット入力を確かめる
 - `harness.js` の `run({ file })` で対象ファイルを選ぶ。`run({ shortcut: '6:00' })` でショートカットからの実行を模擬（`args.shortcutParameter`、出力は log の `output …`）。リマインダー（`reminders` / `remFail`）、iCloud ファイル、`queryParameters`（`query`）、`URLScheme`、`WidgetDate`（`addDate`）、`SFSymbol`、`Safari.open` の模擬あり。URL は「スキーム:」で始まり空白がなければ通す（calshow は秒数、scriptable は run?scriptName= の形を検査）。収まりの見積もり `H` / `W` と機種表 `DEV` も harness にある
 - `fit.js`：5 機種 × 全サイズ × 8 ケース（通常・今日 1 件・夜・予定過多・長文・空・権限なし・透明未設定）で、高さと省略できない幅が枠に収まるかを見積もる
@@ -355,6 +370,6 @@ Scriptable はパソコンで動かないため、`test/harness.js` に Scriptab
 - 不明点は **一問一答**（一度に複数の質問をしない）。選べる内容なら番号付きの選択肢で示す
 - 段階的に進める：構造 → デザイン → コンテンツ
 - **提案 → 承認 → 実行**：ユーザーの指示にない仕様変更（表示内容・レイアウト・色）は、先に内容を示して承認を得てから実装する。不具合の修正や見た目を変えない整理はそのまま進めてよい
-- 報告には「何を変えたか」と「Scriptable のコードを全文貼り替えてください」を必ず含める
+- 報告には「何を変えたか」と「Scriptable のコードを全文貼り替えてください」を必ず含める（2026-12-17 から：GitHub に送れたときは「Scriptable で update をタップ（または全文貼り替え）」と案内する。送れていなければ update では取れないと伝える）
 - ユーザーの外部記憶は Notion「Claude Brain」。Notion に書き込む場合も、事前に内容を示して承認を得る
 - 「完結」と入力されたら：途中の作業があれば内容を示して続けるか確認する。なければ Notion「Claude Brain ＞ Chat Logs」に記録する（タイトル・日付・概要 3〜5 文・成果物・次のアクション）。Notion が使えない環境では、記録用の文面を出力する

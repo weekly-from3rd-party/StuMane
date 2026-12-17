@@ -1,0 +1,14 @@
+{
+  "about": "update.js が読む一覧：GitHub の scriptable/ のファイル（file）を、Scriptable のどの名前（name）で入れるか。ウィジェットを足したらここにも足す",
+  "scripts": [
+    { "file": "today-tomorrow-widget.js", "name": "calendar" },
+    { "file": "countdown-widget.js", "name": "countdown" },
+    { "file": "todo-widget.js", "name": "todo" },
+    { "file": "habit-widget.js", "name": "habit" },
+    { "file": "clock-widget.js", "name": "clock" },
+    { "file": "launcher-widget.js", "name": "launcher" },
+    { "file": "hourglass-widget.js", "name": "hourglass" },
+    { "file": "dashboard-widget.js", "name": "dashboard" },
+    { "file": "tilt-clock-widget.js", "name": "tilt-clock" }
+  ]
+}
