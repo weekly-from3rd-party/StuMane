@@ -603,6 +603,14 @@ const CASES = {
       { label: 'ENGBAT', icon: 'dot:engbat', url: 'https://example.com/engbat', image: 'my-turtle.png', noDot: true },
       { label: 'GAME', icon: 'star', url: 'game://', image: 'my-game.png' }] }]));
     const ts = tiles((await run({ file: L, family: 'medium', now: T(1, 10), param: '写真' })).w);
+    {
+      // DRIVE（Google ドライブ・2026-12-18 追加）：選択肢の「ドライブ」（表示名 DRIVE）はドットアイコンで出る
+      const keep2 = FILES.get('/icloud/launcher/sets.json');
+      FILES.set('/icloud/launcher/sets.json', JSON.stringify([{ name: 'D', apps: [{ label: 'DRIVE', icon: 'externaldrive', url: 'googledrive://' }] }]));
+      const dr = tiles((await run({ file: L, family: 'medium', now: T(1, 10), param: 'D' })).w);
+      check('LAUNCHER DRIVE はドットアイコン（雲と上向きの矢印）', dr.length === 1 && !dr[0].symbol && dr[0].src.ops.length > 40, dr.map(i => i.symbol || (i.src.ops || []).length).join());
+      FILES.set('/icloud/launcher/sets.json', keep2);
+    }
     check('LAUNCHER 前の写真よりドットアイコン（COOP）／選び直した写真（ENGBAT）とドットの無いアプリ（GAME）は写真',
       ts.length === 3 && ts[0].src.ops.length > 40 && ts[1].src.name === 'myturtle' && ts[2].src.name === 'mygame', ts.map(i => i.src.name || (i.src.ops || []).length).join());
     FILES.set('/icloud/launcher/sets.json', keep);
