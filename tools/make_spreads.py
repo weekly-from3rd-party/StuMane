@@ -1,4 +1,4 @@
-"""1枚ずつのWord(.docx)ページを、見開き(A3横に2ページ)のWordへ組み直す。
+"""1枚ずつのWord(.docx)またはWordから書き出したPDFを、見開き(2ページを横に並べた1枚)のWordへ組み直す。
 
 使い方:
   python3 tools/make_spreads.py <入力フォルダ or .docx> <出力.docx> [--dpi 250]
@@ -29,20 +29,23 @@ def main():
     ap.add_argument("src"); ap.add_argument("out"); ap.add_argument("--dpi", type=int, default=250)
     a = ap.parse_args()
     src = pathlib.Path(a.src)
-    files = sorted(src.glob("*.docx")) if src.is_dir() else [src]
+    files = sorted([*src.glob("*.docx"), *src.glob("*.pdf")]) if src.is_dir() else [src]
     files = [f for f in files if not f.name.startswith("~$")]
     if not files: sys.exit("docxが見つかりません")
     tmp = pathlib.Path(tempfile.mkdtemp())
     pages = []
     for f in files:
         d = tmp / f"{len(pages):05d}"; d.mkdir()
-        pages += pdf_pages(to_pdf(f, d), d, a.dpi)
+        pdf = f if f.suffix.lower() == ".pdf" else to_pdf(f, d)
+        pages += pdf_pages(pdf, d, a.dpi)
     # 見本と同じ組: [None,1],[2,3],...
     seq = [None] + pages
     if len(seq) % 2: seq.append(None)
     spreads = [seq[i:i+2] for i in range(0, len(seq), 2)]
 
-    W, H = 420, 297
+    # 見開きの用紙 = 元のページ2枚分（A4→A3横、B5→B4横）
+    w0, h0 = Image.open(pages[0]).size
+    H = round(h0 / a.dpi * 25.4, 1); W = round(2 * w0 / a.dpi * 25.4, 1)
     blank = tmp / "blank.png"
     if pages:
         w, h = Image.open(pages[0]).size
